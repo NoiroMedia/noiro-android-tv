@@ -1,6 +1,7 @@
 package tv.noiro.launcher;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.View;
@@ -216,7 +217,15 @@ public final class PlexLibraryActivity extends Activity {
         text("Loading Plex servers…");
         request(() -> plex.servers(token), servers -> {
             page("Plex servers", this::finish);
-            if (servers.entries.isEmpty()) text(noServers(servers));
+            if (servers.entries.isEmpty()) {
+                text(getString(R.string.plex_direct_signed_in));
+                text(noServers(servers));
+                if (NoiroAccount.ready()) {
+                    text(getString(R.string.plex_direct_cloud_explanation));
+                    button(getString(R.string.plex_direct_open_catalogs),
+                            () -> startActivity(new Intent(this, PlexRowsActivity.class)));
+                }
+            }
             for (PrivatePlex.Server server : servers.entries) button(server.name, () -> openServer(server));
             button("Refresh servers", this::open);
             button("Disconnect Plex from this TV", disconnect);

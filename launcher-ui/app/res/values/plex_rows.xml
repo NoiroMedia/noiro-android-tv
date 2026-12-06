@@ -11,4 +11,7 @@
     <string name="plex_rows_unavailable">Could not load Plex rows. Check your connection and try again.</string>
     <string name="plex_rows_retry">Retry</string>
     <string name="plex_rows_back">Back</string>
+    <string name="plex_direct_signed_in">Plex sign-in saved on this TV.</string>
+    <string name="plex_direct_cloud_explanation">Plex Catalogs uses your Noiro cloud connection. Catalogs can still load when direct playback from this TV is unavailable.</string>
+    <string name="plex_direct_open_catalogs">Open Plex Catalogs</string>
 </resources>
