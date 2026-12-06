@@ -23,9 +23,9 @@ import java.lang.ref.WeakReference;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
 
-/** Private GitHub releases are proxied by Noiro; repository credentials never reach the TV. */
+/** Update client for the publicly distributed Noiro Android TV APK. */
 final class LauncherUpdates {
-    static final String ENDPOINT = "https://noiro.tv/api/stremio-for-kodi/v1/launcher-update";
+    private static final String PUBLIC_RELEASE = "https://noiro.tv/api/projects/noiro-android-tv";
     private static final ExecutorService WORK = Executors.newSingleThreadExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static volatile boolean busy;
@@ -34,7 +34,7 @@ final class LauncherUpdates {
     interface Listener { void changed(); }
     private static WeakReference<Listener> listener = new WeakReference<>(null);
     static void listen(Listener next) { listener = new WeakReference<>(next); }
-    static boolean available(Context c) { return !AppIdentity.standalone(c); }
+    static boolean available(Context c) { return AppIdentity.standalone(c); }
     static boolean enabled(Context c) { return available(c) && c.getSharedPreferences("updates",0).getBoolean("automatic",true); }
     static void enabled(Context c, boolean on) { if (available(c)) c.getSharedPreferences("updates",0).edit().putBoolean("automatic",on).apply(); }
     static File apk(Context c) { return new File(c.getCacheDir(),"launcher-update.apk"); }
@@ -51,16 +51,15 @@ final class LauncherUpdates {
         check(c, () -> {
             Activity a = owner.get();
             if (a == null || a.isFinishing() || a.isDestroyed() || !a.hasWindowFocus() || !ready(c)) return;
-            new AlertDialog.Builder(a).setTitle("Launcher update ready")
+            new AlertDialog.Builder(a).setTitle("Noiro update ready")
                 .setMessage("A new Noiro release is downloaded and verified.")
                 .setPositiveButton("Updates", (d,w) -> a.startActivity(new Intent(a,UpdatesActivity.class)))
                 .setNegativeButton("Later",null).show();
         });
     }
     static synchronized void check(Context context, Runnable finished) {
-        // The launcher feed contains a different package. Never request or download it for the TV app.
         if (!available(context)) {
-            status("Noiro's separate update channel is not published yet.");
+            status("Updates are unavailable for this package.");
             if (finished != null) MAIN.post(finished);
             return;
         }
@@ -71,8 +70,10 @@ final class LauncherUpdates {
         WORK.execute(() -> {
             File part = new File(c.getCacheDir(),"launcher-update.part");
             try {
-                String token = NoiroAccount.updateToken();
-                JSONObject release = AccountHttp.call(ENDPOINT,null,token);
+                JSONObject release = AccountHttp.call(PUBLIC_RELEASE + "/update", null, "");
+                if (!release.getBoolean("available") || !c.getPackageName().equals(release.getString("packageName"))) {
+                    throw new IOException("Update metadata does not match this app");
+                }
                 long build = release.getLong("build"), size = release.getLong("size");
                 String version = release.getString("version"), sha = release.getString("sha256");
                 if (build <= 0 || size <= 0 || size > 100L*1024*1024 || !sha.matches("[a-f0-9]{64}") || !version.matches("[0-9]+\\.[0-9]+\\.[0-9]+")) throw new IOException();
@@ -84,7 +85,7 @@ final class LauncherUpdates {
                     if (!apk(c).isFile() || !sha.equals(hash(apk(c)))) {
                         readyBuild = 0; c.getSharedPreferences("updates",0).edit().remove("readyBuild").apply(); apk(c).delete();
                         status("Downloading " + version + "…");
-                        download(token,part,size);
+                        download(part,size);
                         if (!sha.equals(hash(part))) throw new IOException();
                         verify(c,part,build,version);
                         if (!part.renameTo(apk(c))) throw new IOException();
@@ -96,7 +97,7 @@ final class LauncherUpdates {
                 c.getSharedPreferences("updates",0).edit().putLong("checked",System.currentTimeMillis()).apply();
             } catch (Exception failure) {
                 readyBuild = 0; c.getSharedPreferences("updates",0).edit().remove("readyBuild").apply(); apk(c).delete();
-                status("Unable to check or download an update. Check your connection and Noiro sign-in, then retry.");
+                status("Unable to check or download an update. Check your connection, then retry.");
                 // Back off automatic checks after failures without blocking manual retry.
                 c.getSharedPreferences("updates",0).edit().putLong("checked",System.currentTimeMillis()-5*3600_000L).apply();
             } finally {
@@ -105,11 +106,10 @@ final class LauncherUpdates {
             }
         });
     }
-    private static void download(String token, File file, long expected) throws Exception {
-        HttpURLConnection connection = (HttpURLConnection)new URL(ENDPOINT + "/download").openConnection();
+    private static void download(File file, long expected) throws Exception {
+        HttpURLConnection connection = (HttpURLConnection)new URL(PUBLIC_RELEASE + "/download").openConnection();
         connection.setInstanceFollowRedirects(false);
         connection.setConnectTimeout(10000); connection.setReadTimeout(30000);
-        connection.setRequestProperty("Authorization","Bearer " + token);
         try {
             if (connection.getResponseCode() != 200) throw new IOException();
             try (InputStream in = connection.getInputStream(); FileOutputStream out = new FileOutputStream(file)) {
