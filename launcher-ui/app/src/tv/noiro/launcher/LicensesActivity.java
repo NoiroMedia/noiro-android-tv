@@ -2,8 +2,10 @@ package tv.noiro.launcher;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -20,6 +22,7 @@ public class LicensesActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (KidsMode.blockAdultScreen(this)) return;
         Ui.init(this);
         float k = TvUi.k(this);
         LinearLayout root = new LinearLayout(this);
@@ -34,22 +37,55 @@ public class LicensesActivity extends Activity {
         hint.setPadding(0, Math.round(12 * k), 0, Math.round(24 * k));
         root.addView(hint);
         scroll = new ScrollView(this);
-        scroll.setId(0x00ab1001);
+        scroll.setId(R.id.licenses_scroll);
         scroll.setFocusable(true);
         scroll.setFocusableInTouchMode(true);
         scroll.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         scroll.setVerticalScrollBarEnabled(true);
-        TextView text = TvUi.text(this, k, 27, Ui.regular, TvUi.INK);
-        text.setText(readNotices());
-        text.setLineSpacing(8 * k, 1f);
-        scroll.addView(text, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout credits = new LinearLayout(this);
+        credits.setOrientation(LinearLayout.VERTICAL);
+
+        LinearLayout identity = new LinearLayout(this);
+        identity.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView appIcon = new ImageView(this);
+        appIcon.setImageResource(R.drawable.icon);
+        identity.addView(appIcon, new LinearLayout.LayoutParams(Math.round(104 * k), Math.round(104 * k)));
+        TextView appName = TvUi.text(this, k, 45, Ui.displaySemibold, TvUi.INK);
+        appName.setText(AppIdentity.name(this));
+        appName.setPadding(Math.round(22 * k), 0, 0, 0);
+        identity.addView(appName);
+        credits.addView(identity);
+        credits.addView(creditText(k, "Copyright (c) 2026 Noiro\nhttps://noiro.tv"));
+
+        ImageView tmdbLogo = new ImageView(this);
+        tmdbLogo.setImageResource(R.drawable.credit_tmdb_primary);
+        tmdbLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        tmdbLogo.setContentDescription("TMDB");
+        LinearLayout.LayoutParams logoSize = new LinearLayout.LayoutParams(Math.round(105 * k), Math.round(76 * k));
+        logoSize.topMargin = Math.round(22 * k);
+        credits.addView(tmdbLogo, logoSize);
+        credits.addView(creditText(k, getString(R.string.tmdb_attribution)));
+        credits.addView(creditText(k, Ui.string(this, R.string.justwatch_attribution)));
+        if (BuildConfig.PLAY_DISTRIBUTION) {
+            credits.addView(creditText(k, getString(R.string.play_review_media_attribution)));
+        }
+        credits.addView(creditText(k, readNotices()));
+        scroll.addView(credits, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         setContentView(root);
         scroll.requestFocus();
     }
 
+    private TextView creditText(float k, String value) {
+        TextView text = TvUi.text(this, k, 27, Ui.regular, TvUi.INK);
+        text.setText(value);
+        text.setLineSpacing(8 * k, 1f);
+        text.setPadding(0, Math.round(12 * k), 0, 0);
+        return text;
+    }
+
     private String readNotices() {
-        StringBuilder out = new StringBuilder(AppIdentity.name(this) + "\nCopyright (c) 2026 Noiro\nhttps://noiro.tv\n\n");
+        StringBuilder out = new StringBuilder();
         try {
             String[] files = getAssets().list("licenses");
             if (files == null || files.length == 0) throw new IOException("No bundled licenses");

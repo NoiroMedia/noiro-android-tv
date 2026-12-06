@@ -90,6 +90,12 @@ final class MatroskaSubtitleIndex {
             Consumer<EmbeddedSubtitleReader.Result> preview,
             Consumer<Integer> progress)
             throws IOException, InterruptedException {
+        return read(reader, readers, target, positionMs, cache, preview, progress, false);
+    }
+
+    static EmbeddedSubtitleReader.Result read(Reader reader, Readers readers, String target, long positionMs,
+            CacheLookup cache, Consumer<EmbeddedSubtitleReader.Result> preview, Consumer<Integer> progress,
+            boolean lookupOnly) throws IOException, InterruptedException {
         Parser parser = new Parser(reader);
         Element root = parser.element(0, reader.length());
         if (root.id != EBML) return null;
@@ -149,6 +155,7 @@ final class MatroskaSubtitleIndex {
         long count = positions.containsKey(TAGS)
                 ? frameCount(parser, parser.element(positions.get(TAGS), segment.end), track.uid)
                 : -1;
+        if (count <= 0 && (lookupOnly || preview == null)) return null;
         List<Frame> frames = new ArrayList<>();
         Set<String> locations = new HashSet<>();
         for (Element point : parser.children(parser.element(positions.get(CUES), segment.end))) {
@@ -188,6 +195,7 @@ final class MatroskaSubtitleIndex {
         if (scale < 1 || scale > 1_000_000_000L) return null;
         frames.sort(Comparator.comparingLong(frame -> frame.time));
         if (frames.size() != count) {
+            if (lookupOnly || preview == null) return null;
             previewPartialIndex(readers, frames, track, scale, positionMs, preview);
             return null;
         }
@@ -211,6 +219,10 @@ final class MatroskaSubtitleIndex {
                             sha256(sequence.toString()),
                             frames.size(),
                             fullTimings ? "range" : "start");
+        }
+        if (lookupOnly) {
+            List<TimedSubtitles.Cue> saved = cachedCues(cached, 10_000);
+            return saved == null || saved.isEmpty() ? null : new EmbeddedSubtitleReader.Result(saved, target, true);
         }
         return readFrames(
                 readers, frames, track, scale, target, positionMs, cached, preview, progress);
@@ -314,9 +326,9 @@ final class MatroskaSubtitleIndex {
         try {
             List<TimedSubtitles.Cue> existing = cachedCues(cached, 0);
             if (existing != null) return new EmbeddedSubtitleReader.Result(existing, target, true);
-            int first = firstNearbyFrame(frames, scale, positionMs);
+            int first = preview == null ? 0 : firstNearbyFrame(frames, scale, positionMs);
             int next = first;
-            while (next < frames.size() && startsNearPlayback(frames, first, scale, positionMs)) {
+            while (preview != null && next < frames.size() && startsNearPlayback(frames, first, scale, positionMs)) {
                 int window = next == first ? FIRST_WINDOW : NEXT_WINDOW;
                 int end = Math.min(next + window, frames.size());
                 if (end == next) break;

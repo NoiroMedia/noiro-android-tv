@@ -31,6 +31,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.PlayerView;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicReference;
 
 /** Foreground-only player. Stream credentials stay in memory, never Intent extras or saved state. */
@@ -38,15 +39,16 @@ import java.util.concurrent.atomic.AtomicReference;
 public class NoiroPlayerActivity extends Activity {
     private static final class Request {
         final StremioStreams.Source source;
-        final String type, videoId, title, seriesTitle;
+        final String type, videoId, title, seriesTitle, viewer;
         final List<StremioStreams.Source> sources;final java.util.TreeMap<Integer,StremioStreams.Source> qualitySources=new java.util.TreeMap<>(java.util.Collections.reverseOrder());
         final AccountState owner;
         final long startMs;
         final double resumePercent;
         String trailerAudio = "";
+        Callable<TrailerResolver.Result> trailerAlternate;
         boolean trailer() { return "trailer".equals(type); }
-        Request(StremioStreams.Source source, String type, String videoId, String title, String seriesTitle, long startMs, double resumePercent, List<StremioStreams.Source> sources, AccountState owner) {
-            this.source = source; this.type = type; this.videoId = videoId; this.title = title; this.seriesTitle=seriesTitle; this.owner=owner;
+        Request(StremioStreams.Source source, String type, String videoId, String title, String seriesTitle, long startMs, double resumePercent, List<StremioStreams.Source> sources, AccountState owner, String viewer) {
+            this.source = source; this.type = type; this.videoId = videoId; this.title = title; this.seriesTitle=seriesTitle; this.owner=owner; this.viewer = viewer;
             List<StremioStreams.Source> eligible=new ArrayList<>();
             for(StremioStreams.Source s:sources)if(!s.needsStremio&&eligible.size()<500)eligible.add(s);
             if(!eligible.contains(source))eligible.add(0,source);
@@ -55,30 +57,36 @@ public class NoiroPlayerActivity extends Activity {
         }
     }
     private static final AtomicReference<Request> pending = new AtomicReference<>();
-    static void open(Context context, StremioStreams.Source source, String type, String videoId, String title) {
-        open(context, source, type, videoId, title, 0, 0);
-    }
-    static void open(Context context, StremioStreams.Source source, String type, String videoId, String title, long position, double percent) {
-        open(context,source,type,videoId,title,position,percent,java.util.Collections.singletonList(source));
-    }
-    static void open(Context context, StremioStreams.Source source, String type, String videoId, String title, long position, double percent,List<StremioStreams.Source> sources) {
-        pending.set(new Request(source, type, videoId, title,title, position, percent,sources,NoiroAccount.current()));
+    static void open(Context context, StremioStreams.Source source, String type, String videoId, String title,
+                     List<StremioStreams.Source> sources, PlaybackScope scope) {
+        if (!scope.current(NoiroAccount.current(), StudioContinue.viewer(context, scope.owner))) return;
+        pending.set(new Request(source, type, videoId, title, title, scope.positionMs, scope.percent,
+                sources, scope.owner, scope.viewer));
         Intent intent = new Intent(context, NoiroPlayerActivity.class);
         if (!(context instanceof Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         context.startActivity(intent);
     }
     static void openTrailer(Context context, TrailerResolver.Result result, String key, String title) {
+        openTrailer(context, result, key, title, null);
+    }
+    static void openTrailer(Context context, TrailerResolver.Result result, String key, String title,
+                            Callable<TrailerResolver.Result> alternate) {
+        Request playback = trailerRequest(result, key, title, NoiroAccount.current());
+        playback.trailerAlternate = alternate;
+        pending.set(playback);
+        Intent intent = new Intent(context, NoiroPlayerActivity.class);
+        if (!(context instanceof Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        context.startActivity(intent);
+    }
+    private static Request trailerRequest(TrailerResolver.Result result, String key, String title, AccountState owner) {
         try {
             org.json.JSONObject value = new org.json.JSONObject().put("url", result.video).put("name", "Trailer");
             StremioStreams.Source source = new StremioStreams.Source("Trailer", value);
-            source.headers.put("User-Agent", result.userAgent);
+            if (!result.userAgent.isEmpty()) source.headers.put("User-Agent", result.userAgent);
             Request playback = new Request(source, "trailer", key, title, title, 0, 0,
-                    java.util.Collections.singletonList(source), NoiroAccount.current());
+                    java.util.Collections.singletonList(source), owner, "main");
             playback.trailerAudio = result.audio;
-            pending.set(playback);
-            Intent intent = new Intent(context, NoiroPlayerActivity.class);
-            if (!(context instanceof Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            context.startActivity(intent);
+            return playback;
         } catch (org.json.JSONException invalid) { throw new IllegalArgumentException("Invalid trailer"); }
     }
     /** Inert production hooks. Only the non-exported src/debug fixture subclass overrides these. */
@@ -130,13 +138,18 @@ public class NoiroPlayerActivity extends Activity {
     private long settingsResumeToken = -1;
     private volatile int subtitleGeneration, subtitleMenuGeneration;
     private Thread subtitleWorker, subtitleDiscovery;
+    private boolean subtitleWorkerUsesNoiroData;
     private AddonSubtitles.Option selectedSubtitle;
+    private AddonSubtitles.Option watchedAddon;
+    private String watchedAddonLanguage = "", requestedAddonLanguage = "";
+    private boolean watchedAddonSeen, watchedAddonSaved;
     private List<TimedSubtitles.Cue> externalCues = java.util.Collections.emptyList();
     private final Runnable captionTick = new Runnable() {
         @Override public void run() {
             if (player == null) return;
             if (selectedSubtitle != null) {
                 String value = TimedSubtitles.at(externalCues, PlayerSessionPolicy.subtitlePosition(player.getCurrentPosition(),subtitleDelayMs));
+                if (watchedAddon != null && player.isPlaying() && !value.isEmpty()) watchedAddonSeen = true;
                 if (!value.equals(addonCaption)) { addonCaption = value; renderCaptions(); }
             }
             main.postDelayed(this, 150);
@@ -154,8 +167,13 @@ public class NoiroPlayerActivity extends Activity {
     private void checkpoint(boolean ended, boolean periodic) {
         if (fixtureMode() || request == null || request.trailer() || player == null || player.isCurrentMediaItemLive() || !resumeResolved || !playbackStarted) return;
         long currentPosition = player.getCurrentPosition(), duration = player.getDuration();
+        if (watchedAddonSeen && !watchedAddonSaved && UpNextPolicy.completed(currentPosition, duration, ended)) {
+            SubtitleHistory.save(this, request.owner, request.videoId, request.source, subtitleRelease(request, false),
+                    watchedAddon, watchedAddonLanguage);
+            watchedAddonSaved = true;
+        }
         if (!checkpoints.shouldRecord(currentPosition, duration, ended, periodic, player.isPlaying())) return;
-        if (WatchProgress.record(this, request.owner, request.type, request.videoId, request.seriesTitle,
+        if (WatchProgress.record(this, request.owner, request.viewer, request.type, request.videoId, request.seriesTitle,
                 currentPosition, duration, ended)) checkpoints.recorded(currentPosition, duration, ended);
     }
     private boolean wantsPlay = true, rendered, failed;
@@ -181,15 +199,21 @@ public class NoiroPlayerActivity extends Activity {
         }
     };
     @Override protected void onCreate(Bundle state) {
-        super.onCreate(state); Ui.init(this); k = TvUi.k(this);
+        super.onCreate(state);
+        if (KidsMode.blockAdultScreen(this)) return;
+        Ui.init(this); k = TvUi.k(this);
         subtitlePreferences = SubtitlePreferences.load(this);
         request = pending.getAndSet(null);
         if(fixtureMode()){
             List<StremioStreams.Source> sources=ownedPlayerFixtureSources();
             if(sources.size()!=2||!fixtureSource(sources.get(0))||!fixtureSource(sources.get(1))){finish();return;}
-            request=new Request(sources.get(0),"movie","owned-player-fixture","Owned local player fixture","Owned local player fixture",0,0,sources,AccountState.EMPTY);
+            request=new Request(sources.get(0),"movie","owned-player-fixture","Owned local player fixture","Owned local player fixture",0,0,sources,AccountState.EMPTY,"main");
         }
-        if (request == null) { finish(); return; }
+        if (request == null || (!fixtureMode() && !request.trailer()
+                && (!ownerCurrent(request.owner) || !request.viewer.equals(StudioContinue.viewer(this, request.owner))))) {
+            finish();
+            return;
+        }
         position = request.startMs;
         subtitleDelayMs=PlayerSessionPolicy.offset(PlayerUiPreferences.integer(this,subtitleTimingKey(),0));
         percentPending = position == 0 && request.resumePercent > 0;
@@ -353,7 +377,8 @@ public class NoiroPlayerActivity extends Activity {
         video.requestFocus(); main.post(watchdog); main.post(captionTick); main.post(chromeTick); main.postDelayed(progressTick, 15_000);
         player.setVolume(Math.max(0,Math.min(100,PlayerUiPreferences.integer(this,"volume",100)))/100f);
         subtitleDelayMs=PlayerSessionPolicy.offset(PlayerUiPreferences.integer(this,subtitleTimingKey(),0));startFeatureLoading();
-        if (selectedSubtitle != null) selectAddonSubtitle(selectedSubtitle);
+        if (selectedSubtitle != null && (!selectedSubtitle.url.isEmpty() || !selectedSubtitle.aiEndpoint.isEmpty()))
+            selectAddonSubtitle(selectedSubtitle);
     }
     private void resolveResume() {
         if (player == null || resumeResolved || player.getPlaybackState() != Player.STATE_READY) return;
@@ -364,11 +389,48 @@ public class NoiroPlayerActivity extends Activity {
         if (start > 0) player.seekTo(start);
     }
     private void fail(String message) {
+        if (request.trailer() && !rendered && tryAlternateTrailer()) return;
         failed = true; release(); loading.setVisibility(View.GONE); error.removeAllViews(); error.setVisibility(View.VISIBLE);
-        TextView text = TvUi.text(this, k, 29, Ui.regular, Color.WHITE); text.setText(message); error.addView(text);
+        TextView text = TvUi.text(this, k, 29, Ui.regular, Color.WHITE);
+        text.setText(request.trailer() ? "This trailer couldn't play in Noiro." : message); error.addView(text);
         addButton("Retry stream", () -> { wantsPlay = true; startPlayer(); }).requestFocus();
         addButton(request.trailer() ? "Back to details" : "Choose another stream", this::finish);
         if (!request.trailer()) addButton("Open title in Stremio", this::stremio);
+    }
+    private boolean tryAlternateTrailer() {
+        Request original = request;
+        Callable<TrailerResolver.Result> alternate = original.trailerAlternate;
+        if (alternate == null || !ownerCurrent(original.owner)) return false;
+        original.trailerAlternate = null;
+        release();
+        int generation = featureGeneration;
+        loading.setText("Noiro · Trying another trailer source…");
+        loading.setVisibility(View.VISIBLE);
+        featureWorker("noiro-trailer-alternate", () -> {
+            TrailerResolver.Result resolved;
+            try {
+                resolved = alternate.call();
+            } catch (InterruptedException stopped) {
+                Thread.currentThread().interrupt();
+                return;
+            } catch (Exception unavailable) {
+                resolved = null;
+            }
+            TrailerResolver.Result result = resolved;
+            main.post(() -> {
+                if (generation != featureGeneration || request != original || isFinishing() || isDestroyed()
+                        || !ownerCurrent(original.owner)) return;
+                if (result == null) {
+                    fail("");
+                    return;
+                }
+                request = trailerRequest(result, original.videoId, original.title, original.owner);
+                position = 0;
+                wantsPlay = true;
+                startPlayer();
+            });
+        });
+        return true;
     }
     private boolean featureCurrent(int run,Request expected) {
         return run==featureGeneration&&request==expected&&player!=null&&!isFinishing()&&!isDestroyed()&&ownerCurrent(expected.owner);
@@ -379,7 +441,7 @@ public class NoiroPlayerActivity extends Activity {
     private void startFeatureLoading(){
         final Request expected=request;final int run=featureGeneration;
         chapters=new ArrayList<>();publicSegments=new ArrayList<>();websiteEpisodeNavigation=false;websiteNextId=websitePreviousId="";manualSegments=new ArrayList<>();manualDurationLoaded=-1;cloudSegments=new ArrayList<>();lastCloudMetadata=null;cloudMetadataAppliedDuration=-1;
-        skipPolicyLoaded=false;allowedSkipKinds.clear();
+        allowedSkipKinds.clear();
         if(fixtureMode() || expected.trailer())return; // Owned local QA never contacts account/cloud/provider metadata services.
         if(NoiroAccount.ready()){
             cloud=new PlayerCloudState(this,expected.owner,expected.type,expected.videoId,main,state->{if(featureCurrent(run,expected))applyCloudState(state);});org.json.JSONObject cached=cloud.cached();if(cached!=null)applyCloudState(cached);cloud.refresh();
@@ -442,7 +504,14 @@ public class NoiroPlayerActivity extends Activity {
         if(request!=expected||!transitions.current(expected,action)||!expected.sources.contains(source)||source.needsStremio||fixtureMode()&&!fixtureSource(source)||!ownerCurrent(expected.owner))return;
         if(source==expected.source){transitions.complete(expected,action);return;}
         captureTrackLanguages();long at=player==null?position:player.getCurrentPosition();boolean play=player==null?wantsPlay:player.getPlayWhenReady();Request old=request;
-        boolean unresolvedPercent=!resumeResolved&&percentPending;release();request=new Request(source,old.type,old.videoId,old.title,old.seriesTitle,at,unresolvedPercent?old.resumePercent:0,old.sources,old.owner);position=at;percentPending=unresolvedPercent;wantsPlay=play;failed=false;startPlayer();
+        boolean unresolvedPercent=!resumeResolved&&percentPending;
+        if (selectedSubtitle != null) {
+            requestedAddonLanguage = SubtitleSelection.normalize(selectedSubtitle.language);
+            selectedSubtitle = null;
+            externalCues = java.util.Collections.emptyList();
+            manualSubtitleChoice = false;
+        }
+        release();request=new Request(source,old.type,old.videoId,old.title,old.seriesTitle,at,unresolvedPercent?old.resumePercent:0,old.sources,old.owner,old.viewer);position=at;percentPending=unresolvedPercent;wantsPlay=play;failed=false;startPlayer();
     }
     private boolean mayAutoAdvance(){return player!=null&&!transitions.pending()&&PlayerSessionPolicy.canAdvance(player.isCurrentMediaItemLive(),PlayerUiPreferences.enabled(this,"autoplay",true),upNextDismissed,sleepAtEpisodeEnd,sleepPreventAutoNext,openPanels);}
     private PlayerSessionPolicy.Episode adjacentEpisode(int direction){if(!"series".equals(request.type))return null;if(websiteEpisodeNavigation){String id=direction<0?websitePreviousId:websiteNextId;for(PlayerSessionPolicy.Episode e:episodes)if(e.id.equals(id)&&e.aired(System.currentTimeMillis()))return e;return null;}return PlayerSessionPolicy.adjacent(episodes,request.videoId,direction,System.currentTimeMillis());}
@@ -486,10 +555,10 @@ public class NoiroPlayerActivity extends Activity {
     private void startEpisode(PlayerSessionPolicy.Episode episode,List<StremioStreams.Source> sources){
         if(!ownerCurrent(request.owner))return;Request old=request;StremioStreams.Source chosen=sources.get(0);int wanted=sourceResolution(old.source),best=Integer.MAX_VALUE;
         for(StremioStreams.Source source:sources){int cost=(source.addon.equals(old.source.addon)?0:10000)+Math.abs(sourceResolution(source)-wanted);if(cost<best){best=cost;chosen=source;}}
-        release();selectedSubtitle=null;externalCues=java.util.Collections.emptyList();addonCaption="";manualSubtitleChoice=false;subtitlesOff=false;upNextDismissed=false;sleepPreventAutoNext=false;dismissedSegments.clear();sleepAtEpisodeEnd=false;
+        release();selectedSubtitle=null;externalCues=java.util.Collections.emptyList();addonCaption="";requestedAddonLanguage="";manualSubtitleChoice=false;subtitlesOff=false;upNextDismissed=false;sleepPreventAutoNext=false;dismissedSegments.clear();sleepAtEpisodeEnd=false;
         // A fresh episode uses its saved Premium default or Automatic. Manual tracks belong to the previous video.
         manualAudioChoice=false;selectedAudioLanguage="";selectedAudioLabel="";audioTrackApplied=false;
-        request=new Request(chosen,"series",episode.id,old.seriesTitle+" · "+episode.label(),old.seriesTitle,0,0,sources,old.owner);position=0;percentPending=false;wantsPlay=true;failed=false;loadedNextId="";loadedNextSources.clear();pendingEpisodeId="";
+        request=new Request(chosen,"series",episode.id,old.seriesTitle+" · "+episode.label(),old.seriesTitle,0,0,sources,old.owner,old.viewer);position=0;percentPending=false;wantsPlay=true;failed=false;loadedNextId="";loadedNextSources.clear();pendingEpisodeId="";
         ((TextView)video.findViewById(R.id.noiro_player_title)).setText(request.title);startPlayer();
     }
     private void chaptersMenu(){
@@ -502,7 +571,11 @@ public class NoiroPlayerActivity extends Activity {
         for(List<PlayerSessionPolicy.Segment> layer:java.util.Arrays.asList(publicSegments,cloudSegments,manualSegments))for(PlayerSessionPolicy.Segment candidate:layer)if(PlayerSessionPolicy.valid(candidate,duration)){resolved.removeIf(s->s.kind.equals(candidate.kind)&&s.start<candidate.end&&candidate.start<s.end);resolved.add(candidate);}
         resolved.sort(java.util.Comparator.comparingLong(s->s.start));segments=resolved;
     }
-    private PlayerSessionPolicy.Segment activeSegment(){if(player==null||!skipPolicyLoaded)return null;long at=player.getCurrentPosition();for(PlayerSessionPolicy.Segment s:segments)if(Boolean.TRUE.equals(allowedSkipKinds.get(s.kind))&&at>=s.start&&at<s.end&&!dismissedSegments.contains(s.key()))return s;return null;}
+    private PlayerSessionPolicy.Segment activeSegment() {
+        if (player == null) return null;
+        return PlayerSessionPolicy.activeSegment(
+                segments, player.getCurrentPosition(), allowedSkipKinds, dismissedSegments);
+    }
     private void featureTick(){
         if(request.trailer())return;
         if(player!=null&&player.getDuration()>0&&manualDurationLoaded!=player.getDuration()){manualDurationLoaded=player.getDuration();manualSegments=PlayerSegmentStore.load(this,request.owner,request.videoId,manualDurationLoaded);}
@@ -654,7 +727,7 @@ public class NoiroPlayerActivity extends Activity {
         video.hideController();refresh.run();offset.requestFocus();
     }
     private org.json.JSONObject lastCloudMetadata;private long cloudMetadataAppliedDuration=-1;
-    private PlayerCloudState cloud;private boolean applyingCloud,skipPolicyLoaded;private final java.util.Map<String,Boolean> allowedSkipKinds=new java.util.HashMap<>();private List<PlayerSessionPolicy.Segment> cloudSegments=new ArrayList<>();private long manualDurationLoaded=-1;
+    private PlayerCloudState cloud;private boolean applyingCloud;private final java.util.Map<String,Boolean> allowedSkipKinds=new java.util.HashMap<>();private List<PlayerSessionPolicy.Segment> cloudSegments=new ArrayList<>();private long manualDurationLoaded=-1;
     private void cloudConflictMenu(){
         if(cloud==null)return;boolean marker=cloud.status().startsWith("Marker");
         showBottom(new AlertDialog.Builder(this).setTitle("Noiro.tv sync conflict").setMessage(marker?"These segments changed on another device. Your edits remain saved on this TV. Choose which version to keep.":"These settings changed on another device. Your edits remain saved on this TV. Choose which version to keep.")
@@ -673,7 +746,7 @@ public class NoiroPlayerActivity extends Activity {
                 int style=java.util.Arrays.asList(PlayerCloudState.STYLES).indexOf(preferences.optString("timelineStyle","classic"));PlayerUiPreferences.setInteger(this,"timeline_style",Math.max(0,style));subtitlePreferences.font="classic".equals(preferences.optString("subtitleFont"))?1:0;subtitlePreferences.fineScale=PlayerSessionPolicy.scale((float)preferences.optDouble("subtitleScale",1));subtitlePreferences.save(this);
                 player.setPlaybackSpeed(PlayerUiPreferences.speed(this));applyAspect();applyCaptionAppearance();renderCaptions();
             }
-            org.json.JSONObject skip=state.optJSONObject("skipPreferences");if(skip!=null){String[] server={"skipIntro","skipRecap","skipOutro","skipPostCredits"},local={"intro","recap","credits","preview"};for(int i=0;i<local.length;i++)allowedSkipKinds.put(local[i],skip.optBoolean(server[i],true));skipPolicyLoaded=true;}
+            org.json.JSONObject skip=state.optJSONObject("skipPreferences");if(skip!=null){String[] server={"skipIntro","skipRecap","skipOutro","skipPostCredits"},local={"intro","recap","credits","preview"};for(int i=0;i<local.length;i++)allowedSkipKinds.put(local[i],skip.optBoolean(server[i],true));}
             applyWebsiteEpisodes(state);if(request.videoId.equals(state.optString("videoId"))){lastCloudMetadata=state;cloudMetadataAppliedDuration=-1;applyDeferredCloudMetadata();}
             updateChrome();
         }finally{applyingCloud=false;}
@@ -847,15 +920,21 @@ public class NoiroPlayerActivity extends Activity {
         }
         List<AddonSubtitles.Option> addonSlots = new ArrayList<>();
         for (int i = 0; i < choices.size(); i++) addonSlots.add(null);
-        List<AddonSubtitles.Option> sortedAddons = new ArrayList<>(addons);
-        sortedAddons.sort(java.util.Comparator.comparingInt(option -> !option.aiEndpoint.isEmpty() ? 0 : option.label.startsWith("Noiro Subtitles ·") ? 1 : 2));
+        String targetLanguage = subtitlePreferences.translationTarget.isEmpty()
+                ? preferredTranslationLanguage() : subtitlePreferences.translationTarget;
+        Request playback = request;
+        List<AddonSubtitles.Option> sortedAddons = type == C.TRACK_TYPE_TEXT ? rankedSubtitles(playback, addons,
+                subtitleRelease(playback, true), subtitleHistory(playback), false) : addons;
         int insert = 1;
         for (AddonSubtitles.Option option : sortedAddons) {
             boolean selected = selectedSubtitle != null && ((!option.aiEndpoint.isEmpty() && option.aiEndpoint.equals(selectedSubtitle.aiEndpoint))
                     || (!option.url.isEmpty() && option.url.equals(selectedSubtitle.url)));
-            names.add(insert, (selected ? "✓ " : "") + option.label); choices.add(insert, null); addonSlots.add(insert, option); insert++;
+            String label = option.label;
+            if (translateManualAddon(option, targetLanguage)) label += " → " + SubtitleSelection.name(targetLanguage);
+            names.add(insert, (selected ? "✓ " : "") + label); choices.add(insert, null); addonSlots.add(insert, option); insert++;
         }
         boolean chooseTarget = type == C.TRACK_TYPE_TEXT && !request.trailer();
+        boolean autoPick = chooseTarget && !addons.isEmpty();
         if (chooseTarget) {
             String target = subtitlePreferences.translationTarget;
             names.add(1, "Translate with Noiro");
@@ -864,18 +943,39 @@ public class NoiroPlayerActivity extends Activity {
             names.add(2, "Add-on translation language · " + (target.isEmpty() ? "Noiro.tv setting" : SubtitleSelection.name(target)));
             choices.add(2, null);
             addonSlots.add(2, null);
+            if (autoPick) {
+                names.add(1, "Auto-pick an add-on subtitle");
+                choices.add(1, null);
+                addonSlots.add(1, null);
+            }
         }
         showBottom(new AlertDialog.Builder(this).setTitle(type == C.TRACK_TYPE_TEXT ? "Subtitles · embedded & add-ons" : "Audio")
                 .setItems(names.toArray(new String[0]), (d, which) -> {
-                    if (player == null) return;
-                    if (chooseTarget && which == 1) { directSubtitleMenu(addons); return; }
-                    if (chooseTarget && which == 2) { translationLanguage(); return; }
+                    if (player == null || playback != request) return;
+                    if (autoPick && which == 1) { applyPreferredAddon(playback, addons, true); return; }
+                    if (chooseTarget && which == (autoPick ? 2 : 1)) { directSubtitleMenu(addons); return; }
+                    if (chooseTarget && which == (autoPick ? 3 : 2)) { translationLanguage(); return; }
                     if (type == C.TRACK_TYPE_TEXT) {
-                        stopSubtitleWorker(); selectedSubtitle = null; externalCues = java.util.Collections.emptyList(); addonCaption = ""; subtitleStatus.setVisibility(View.GONE);
+                        AddonSubtitles.Option addon = addonSlots.get(which);
+                        if (addon != null && addon.usesNoiroData() && !subtitleTransferAllowed()) return;
+                        cancelAutoSubtitles(); stopSubtitleWorker(); selectedSubtitle = null; externalCues = java.util.Collections.emptyList(); addonCaption = ""; subtitleStatus.setVisibility(View.GONE);
+                        requestedAddonLanguage = "";
                         manualSubtitleChoice=true;subtitlesOff=which==0;selectedSubtitleLanguage="";
                         selectedSubtitleLabel="";textTrackApplied=true;if(choices.get(which)!=null){Format chosen=choices.get(which).mediaTrackGroup.getFormat(choices.get(which).trackIndices.get(0));selectedSubtitleLanguage=PlayerChromePolicy.language(chosen.language);selectedSubtitleLabel=chosen.label==null?"":chosen.label;}
                         if (which == 0) embeddedCues = java.util.Collections.emptyList();
-                        if (addonSlots.get(which) != null) { selectedSubtitleLanguage=PlayerChromePolicy.language(addonSlots.get(which).language);selectAddonSubtitle(addonSlots.get(which)); return; }
+                        if (addon != null) {
+                            if (translateManualAddon(addon, targetLanguage)) {
+                                selectedSubtitleLanguage = targetLanguage;
+                                player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build());
+                                renderCaptions();
+                                translateDirectSubtitle(request, addons, addon, targetLanguage);
+                            } else {
+                                selectedSubtitleLanguage = PlayerChromePolicy.language(addon.language);
+                                selectAddonSubtitle(addon);
+                            }
+                            return;
+                        }
                     }
                     TrackSelectionParameters.Builder params = player.getTrackSelectionParameters().buildUpon().clearOverridesOfType(type)
                             .setTrackTypeDisabled(type, type == C.TRACK_TYPE_TEXT && which == 0);
@@ -885,12 +985,49 @@ public class NoiroPlayerActivity extends Activity {
                     renderCaptions();
                 }).setOnDismissListener(d -> { if (player != null && dialogPlayback.shouldResume(resumeToken)) player.play(); video.requestFocus(); }).create());
     }
+    private boolean translateManualAddon(AddonSubtitles.Option option, String target) {
+        return SubtitlePreferences.automaticTranslation(this) && subtitleTransferAllowed() && !fixtureMode() && !request.trailer()
+                && request.owner.signedIn() && NoiroAccount.ready() && !target.isEmpty()
+                && option.aiEndpoint.isEmpty() && !option.url.isEmpty() && !AddonSubtitles.noiroJob(option.url)
+                && !target.equals(DirectSubtitles.sourceLanguage(option.language));
+    }
+
     private void directSubtitleMenu(List<AddonSubtitles.Option> addons) {
         if (fixtureMode() || request.trailer()) return;
         if (!NoiroAccount.ready()) {
             Toast.makeText(this, "AI translation uses optional Noiro cloud access. Existing subtitles remain available for free.", Toast.LENGTH_LONG).show();
             return;
         }
+        withSubtitleTransfer(false, () -> translationTargets(addons));
+    }
+
+    private boolean subtitleTransferAllowed() {
+        return !Thread.currentThread().isInterrupted() && !isFinishing() && !isDestroyed()
+                && SubtitlePreferences.transferAllowed(this);
+    }
+
+    private void withSubtitleTransfer(boolean automatic, Runnable allowed) {
+        if (subtitleTransferAllowed()) {
+            allowed.run();
+            return;
+        }
+        final Request playback = request;
+        int confirm = automatic ? R.string.subtitle_transfer_allow_automatic : R.string.subtitle_transfer_allow;
+        String message = Ui.string(this, R.string.subtitle_transfer_message);
+        if (automatic) message += "\n\n" + Ui.string(this, R.string.subtitle_transfer_automatic_detail);
+        AlertDialog prompt = new AlertDialog.Builder(this).setTitle(Ui.string(this, R.string.subtitle_transfer_title))
+                .setMessage(message).setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(Ui.string(this, confirm), (dialog, which) -> {
+                    if (playback != request || player == null || isFinishing() || isDestroyed()
+                            || !ownerCurrent(playback.owner)) return;
+                    SubtitlePreferences.allowTransfer(this);
+                    allowed.run();
+                }).create();
+        showBottom(prompt);
+        prompt.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
+    }
+
+    private void translationTargets(List<AddonSubtitles.Option> addons) {
         cancelAutoSubtitles();
         autoSubtitleAttempted = true;
         final Request playback = request;
@@ -901,7 +1038,7 @@ public class NoiroPlayerActivity extends Activity {
         showBottom(pending);
         subtitleDiscovery = new Thread(() -> {
             try {
-                List<String> options = DirectSubtitles.targets(playback.owner);
+                List<String> options = DirectSubtitles.targets(playback.owner, this::subtitleTransferAllowed);
                 main.post(() -> {
                     if (run != subtitleMenuGeneration || playback != request || player == null || isFinishing()) return;
                     pending.dismiss();
@@ -920,8 +1057,7 @@ public class NoiroPlayerActivity extends Activity {
                 main.post(() -> {
                     if (run != subtitleMenuGeneration || playback != request || player == null || isFinishing()) return;
                     pending.dismiss();
-                    subtitleStatus.setText(directSubtitleError(failure));
-                    subtitleStatus.setVisibility(View.VISIBLE);
+                    showTimedSubtitleStatus(subtitleGeneration, directSubtitleError(failure));
                 });
             }
         }, "noiro-subtitle-languages");
@@ -929,49 +1065,57 @@ public class NoiroPlayerActivity extends Activity {
     }
 
     private void chooseDirectSubtitle(Request playback, List<AddonSubtitles.Option> addons, String target, boolean unavailable) {
-        List<AddonSubtitles.Option> sources = new ArrayList<>();
-        List<String> labels = new ArrayList<>();
-        for (AddonSubtitles.Option option : addons) if (!option.url.isEmpty()) sources.add(option);
-        sources.sort(java.util.Comparator.comparingInt(option -> {
-            String language = DirectSubtitles.sourceLanguage(option.language);
-            return "en".equals(language) ? 0 : target.equals(language) ? 1 : 2;
-        }));
-        for (AddonSubtitles.Option source : sources) labels.add(source.label);
-        if (sources.isEmpty()) {
+        List<AddonSubtitles.Option> ranked = rankedSubtitles(playback, addons, subtitleRelease(playback, true), subtitleHistory(playback), true);
+        AddonSubtitles.Option source = translationSource(ranked, target);
+        if (source == null) {
+            for (AddonSubtitles.Option option : ranked) {
+                if (!option.aiEndpoint.isEmpty() && target.equals(SubtitleSelection.normalize(option.language))) {
+                    selectAddonSubtitle(option);
+                    return;
+                }
+            }
             subtitleStatus.setVisibility(View.VISIBLE);
             subtitleStatus.setText(unavailable ? "Could not read embedded subtitles. No add-on subtitle is available."
                     : "No text subtitle in the video or installed add-ons.");
             return;
         }
-        subtitleStatus.setVisibility(View.GONE);
-        showBottom(new AlertDialog.Builder(this).setTitle(unavailable
-                        ? "Embedded subtitle unavailable · choose an add-on track" : "Choose an add-on subtitle")
-                .setItems(labels.toArray(new String[0]), (dialog, which) -> {
-                    if (playback == request && player != null)
-                        translateDirectSubtitle(playback, addons, sources.get(which), target);
-                }).setNegativeButton("Cancel", null).create());
+        if (target.equals(SubtitleSelection.normalize(source.language))) selectAddonSubtitle(source);
+        else translateDirectSubtitle(playback, addons, source, target);
     }
 
     private static final class SubtitleProgress {
+        final AddonSubtitles.Option addon;
         List<TimedSubtitles.Cue> preview = java.util.Collections.emptyList();
         List<TimedSubtitles.Cue> translated = java.util.Collections.emptyList();
         boolean started, finished;
+        SubtitleProgress(AddonSubtitles.Option addon) { this.addon = addon; }
     }
 
     private void translateDirectSubtitle(Request playback, List<AddonSubtitles.Option> addons, AddonSubtitles.Option fallback, String target) {
-        if (playback != request || player == null) return;
+        if (playback != request || player == null || !subtitleTransferAllowed()) return;
         stopSubtitleWorker();
+        if (fallback == null && useExistingEmbeddedSubtitle(target)) return;
         final int run = subtitleGeneration;
+        if (fallback == null && !SubtitlePreferences.embeddedTranslation(this)) {
+            if (addons == null || addons.stream().noneMatch(option -> !option.url.isEmpty())) {
+                subtitleStatus.setText("Embedded translation is off. No add-on subtitle is available.");
+                subtitleStatus.setVisibility(View.VISIBLE);
+            } else {
+                chooseDirectSubtitle(playback, addons, target, false);
+            }
+            return;
+        }
         final long durationMs = player.getDuration();
         final long positionMs = player.getCurrentPosition();
-        SubtitleProgress display = new SubtitleProgress();
+        SubtitleProgress display = new SubtitleProgress(fallback);
         subtitleStatus.setText(fallback == null ? "Reading embedded subtitles near playback…" : "Loading add-on subtitle…");
         subtitleStatus.setVisibility(View.VISIBLE);
+        subtitleWorkerUsesNoiroData = true;
         subtitleWorker = new Thread(() -> {
-            java.util.concurrent.ExecutorService previews = java.util.concurrent.Executors.newSingleThreadExecutor();
             java.util.concurrent.atomic.AtomicReference<java.util.concurrent.Future<List<TimedSubtitles.Cue>>> cache =
                     new java.util.concurrent.atomic.AtomicReference<>();
-            try {
+            try (SubtitlePreviewQueue previews = new SubtitlePreviewQueue(
+                    preview -> translateSubtitlePreview(playback, preview, target, run, display, cache.get()))) {
                 List<TimedSubtitles.Cue> source;
                 String sourceLanguage;
                 boolean fromCache = false;
@@ -984,7 +1128,7 @@ public class NoiroPlayerActivity extends Activity {
                                     java.util.concurrent.FutureTask<List<TimedSubtitles.Cue>> lookup =
                                             new java.util.concurrent.FutureTask<>(() -> {
                                                 List<TimedSubtitles.Cue> saved = DirectSubtitles.cached(
-                                                        playback.owner, playback.videoId, target, timing, count, kind);
+                                                        playback.owner, playback.videoId, target, timing, count, kind, this::subtitleTransferAllowed);
                                                 if (saved != null) main.post(() -> completeDirectSubtitles(run, target, display, saved, true));
                                                 return saved;
                                             });
@@ -993,7 +1137,11 @@ public class NoiroPlayerActivity extends Activity {
                                     return lookup;
                                 },
                                 preview -> {
-                                    previews.execute(() -> translateSubtitlePreview(playback, preview, target, run, display, cache.get()));
+                                    if (target.equals(preview.language)) {
+                                        main.post(() -> showSubtitleProgress(run, target, display, preview.cues, true));
+                                    } else {
+                                        previews.add(preview);
+                                    }
                                 },
                                 progress -> main.post(() -> {
                                     if (subtitleActive(run) && !display.started && !display.finished)
@@ -1016,7 +1164,7 @@ public class NoiroPlayerActivity extends Activity {
                         return;
                     }
                 } else {
-                    source = TimedSubtitles.parse(AddonSubtitles.text(fallback.url, fallback.language));
+                    source = TimedSubtitles.parse(AddonSubtitles.text(fallback.url, fallback.language, this::subtitleTransferAllowed));
                     sourceLanguage = DirectSubtitles.sourceLanguage(fallback.language);
                 }
                 if (Thread.currentThread().isInterrupted()) return;
@@ -1031,7 +1179,7 @@ public class NoiroPlayerActivity extends Activity {
                         if (subtitleActive(run) && !display.started && !display.finished) subtitleStatus.setText("Sending subtitle to Noiro…");
                     });
                     cues = DirectSubtitles.translate(playback.owner, playback.videoId, srt, sourceLanguage, target,
-                            progress -> main.post(() -> {
+                            this::subtitleTransferAllowed, progress -> main.post(() -> {
                                 if (subtitleActive(run) && !display.started && !display.finished) subtitleStatus.setText(progress);
                             }), translated -> main.post(() -> showSubtitleProgress(run, target, display, translated, false)));
                 }
@@ -1040,14 +1188,8 @@ public class NoiroPlayerActivity extends Activity {
             } catch (InterruptedException stopped) {
                 Thread.currentThread().interrupt();
             } catch (Exception failure) {
-                main.post(() -> {
-                    if (!subtitleActive(run) || display.finished) return;
-                    display.finished = true;
-                    subtitleStatus.setText(directSubtitleError(failure));
-                    subtitleStatus.setVisibility(View.VISIBLE);
-                });
+                main.post(() -> failDirectSubtitles(run, display, failure));
             } finally {
-                previews.shutdownNow();
                 java.util.concurrent.Future<List<TimedSubtitles.Cue>> lookup = cache.get();
                 if (lookup != null) lookup.cancel(true);
             }
@@ -1063,17 +1205,45 @@ public class NoiroPlayerActivity extends Activity {
                 | java.util.concurrent.CancellationException unavailable) { return null; }
     }
 
+    private java.io.File replaySubtitle(Request playback, String language) {
+        StremioStreams.Source source = playback.source;
+        String release = !source.videoHash.isEmpty() ? "hash:" + source.videoHash :
+                !source.filename.isEmpty() && !source.videoSize.isEmpty() ? source.filename + ":" + source.videoSize : source.url;
+        String identity = new org.json.JSONArray().put(playback.owner.uid).put(playback.type).put(playback.videoId)
+                .put(release).put(language).toString();
+        String key = java.util.UUID.nameUUIDFromBytes(identity.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+        return new java.io.File(getCacheDir(), "noiro-synced-subtitle-" + key + ".srt");
+    }
+
+    private void rememberSubtitle(Request playback, String target, List<TimedSubtitles.Cue> cues) {
+        new Thread(() -> {
+            java.io.File temp = null;
+            try {
+                java.io.File dest = replaySubtitle(playback, target);
+                temp = java.io.File.createTempFile("noiro-subtitle-", ".tmp", dest.getParentFile());
+                try (java.io.FileOutputStream out = new java.io.FileOutputStream(temp)) {
+                    out.write(DirectSubtitles.srt(cues).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                }
+                temp.renameTo(dest);
+            } catch (Exception unavailable) {
+                // Playback can continue when local cache storage is unavailable.
+            } finally {
+                if (temp != null) temp.delete();
+            }
+        }, "save-replay-subtitle").start();
+    }
+
     private void translateSubtitlePreview(Request playback, EmbeddedSubtitleReader.Result preview,
                                           String target, int run, SubtitleProgress display,
                                           java.util.concurrent.Future<List<TimedSubtitles.Cue>> lookup) {
         try {
+            if (!subtitleActive(run)) return;
             if (lookup != null && lookup.isDone() && awaitSavedSubtitles(lookup) != null) return;
             String srt = DirectSubtitles.srt(preview.cues);
             java.util.function.Consumer<List<TimedSubtitles.Cue>> publish =
                     cues -> main.post(() -> showSubtitleProgress(run, target, display, cues, true));
-            if (target.equals(preview.language)) publish.accept(TimedSubtitles.parse(srt));
-            else publish.accept(DirectSubtitles.translate(playback.owner, playback.videoId, srt, preview.language,
-                    target, progress -> {}, publish));
+            publish.accept(DirectSubtitles.translatePreview(playback.owner, playback.videoId, srt, preview.language,
+                    target, this::subtitleTransferAllowed, publish));
         } catch (InterruptedException stopped) {
             Thread.currentThread().interrupt();
         } catch (Exception unavailable) {
@@ -1085,10 +1255,28 @@ public class NoiroPlayerActivity extends Activity {
                                          List<TimedSubtitles.Cue> cues, boolean reused) {
         if (!subtitleActive(run) || display.finished) return;
         display.finished = true;
+        if (!cues.isEmpty() && (display.addon == null || display.addon.matchesVideo)) rememberSubtitle(request, target, cues);
         applyDirectSubtitles(target, cues);
+        if (display.addon != null && !cues.isEmpty()) trackWatchedAddon(display.addon, target);
+        showTimedSubtitleStatus(run, reused ? "Saved Noiro subtitles ready" : "Noiro subtitles ready");
+    }
+
+    private void failDirectSubtitles(int run, SubtitleProgress display, Exception failure) {
+        if (!subtitleActive(run) || display.finished) return;
+        if (display.started && DirectSubtitles.isBusy(failure)) {
+            subtitleStatus.setVisibility(View.GONE);
+            return;
+        }
+        showTimedSubtitleStatus(run, directSubtitleError(failure));
+    }
+
+    private void showTimedSubtitleStatus(int run, String message) {
+        subtitleStatus.setText(message);
         subtitleStatus.setVisibility(View.VISIBLE);
-        subtitleStatus.setText(reused ? "Saved Noiro subtitles ready" : "Noiro subtitles ready");
-        main.postDelayed(() -> { if (subtitleActive(run)) subtitleStatus.setVisibility(View.GONE); }, 5000);
+        main.postDelayed(() -> {
+            if (run == subtitleGeneration && message.contentEquals(subtitleStatus.getText()))
+                subtitleStatus.setVisibility(View.GONE);
+        }, 5000);
     }
 
     private void showSubtitleProgress(int run, String target, SubtitleProgress display,
@@ -1102,13 +1290,10 @@ public class NoiroPlayerActivity extends Activity {
             if (available.stream().noneMatch(cue -> cue.end > playback && cue.start <= playback + 45_000)) return;
         }
         applyDirectSubtitles(target, available);
+        if (display.addon != null) trackWatchedAddon(display.addon, target);
         if (display.started) return;
         display.started = true;
-        subtitleStatus.setText("Noiro subtitles started");
-        subtitleStatus.setVisibility(View.VISIBLE);
-        main.postDelayed(() -> {
-            if (subtitleActive(run) && !display.finished) subtitleStatus.setVisibility(View.GONE);
-        }, 5_000);
+        showTimedSubtitleStatus(run, "Noiro subtitles started");
     }
 
     private void findDirectSubtitleFallback(Request playback, List<AddonSubtitles.Option> addons,
@@ -1121,7 +1306,7 @@ public class NoiroPlayerActivity extends Activity {
                 subtitleStatus.setVisibility(View.VISIBLE);
             });
             try {
-                found = AddonSubtitles.discover(playback.owner, playback.type, playback.videoId, playback.source, target);
+                found = AddonSubtitles.discover(playback.owner, playback.type, playback.videoId, playback.source, target, this::subtitleTransferAllowed);
             } catch (InterruptedException stopped) {
                 Thread.currentThread().interrupt();
                 return;
@@ -1136,7 +1321,8 @@ public class NoiroPlayerActivity extends Activity {
     }
 
     private void applyDirectSubtitles(String target, List<TimedSubtitles.Cue> cues) {
-        if (selectedSubtitle == null || !selectedSubtitle.url.isEmpty() || !target.equals(selectedSubtitleLanguage)) {
+        if (selectedSubtitle == null || !selectedSubtitle.url.isEmpty() || !selectedSubtitle.aiEndpoint.isEmpty()
+                || !target.equals(selectedSubtitleLanguage)) {
             selectedSubtitle = new AddonSubtitles.Option("Noiro AI", "", "", target);
             selectedSubtitleLanguage = target;
             selectedSubtitleLabel = "Noiro AI";
@@ -1186,6 +1372,7 @@ public class NoiroPlayerActivity extends Activity {
     private void subtitleMenu() {
         if(fixtureMode() || request.trailer()){trackChoices(C.TRACK_TYPE_TEXT,java.util.Collections.emptyList());return;}
         cancelAutoSubtitles(); autoSubtitleAttempted = true;
+        final Request playback = request;
         final int run = ++subtitleMenuGeneration;
         AlertDialog pending = new AlertDialog.Builder(this).setMessage("Loading subtitle add-ons…")
                 .setNegativeButton("Cancel", (d, w) -> subtitleMenuGeneration++).create();
@@ -1193,7 +1380,7 @@ public class NoiroPlayerActivity extends Activity {
         String target = subtitlePreferences.translationTarget;
         subtitleDiscovery = new Thread(() -> {
             try {
-                List<AddonSubtitles.Option> options = AddonSubtitles.discover(request.owner, request.type, request.videoId, request.source, target);
+                List<AddonSubtitles.Option> options = AddonSubtitles.discover(playback.owner, playback.type, playback.videoId, playback.source, target, this::subtitleTransferAllowed);
                 main.post(() -> { if (run != subtitleMenuGeneration || player == null || isFinishing()) return; pending.dismiss(); trackChoices(C.TRACK_TYPE_TEXT, options); });
             } catch (Exception unavailable) {
                 main.post(() -> { if (run != subtitleMenuGeneration || player == null || isFinishing()) return; pending.dismiss();
@@ -1204,43 +1391,68 @@ public class NoiroPlayerActivity extends Activity {
     }
     private boolean subtitleActive(int run) {
         return run == subtitleGeneration && player != null && !isFinishing() && !isDestroyed()
-                && ownerCurrent(request.owner);
+                && ownerCurrent(request.owner) && (!subtitleWorkerUsesNoiroData || subtitleTransferAllowed());
     }
     private void selectAddonSubtitle(AddonSubtitles.Option option) {
-        if(fixtureMode())return;
+        selectAddonSubtitle(option, java.util.Collections.emptyList());
+    }
+    private void selectBestAddon(AddonSubtitles.Option best, List<AddonSubtitles.Option> ranked) {
+        List<AddonSubtitles.Option> alternatives = new ArrayList<>();
+        String language = SubtitleSelection.normalize(best.language);
+        if (!language.isEmpty()) {
+            for (AddonSubtitles.Option option : ranked) {
+                if (!option.url.isEmpty() && !option.url.equals(best.url)
+                        && language.equals(SubtitleSelection.normalize(option.language))) alternatives.add(option);
+                if (alternatives.size() == 2) break;
+            }
+        }
+        selectAddonSubtitle(best, alternatives);
+    }
+    private void selectAddonSubtitle(AddonSubtitles.Option option, List<AddonSubtitles.Option> alternatives) {
+        if (fixtureMode() || (option.usesNoiroData() && !subtitleTransferAllowed())) return;
         stopSubtitleWorker(); selectedSubtitle = option; addonCaption = ""; externalCues = java.util.Collections.emptyList(); renderCaptions(); final int run = subtitleGeneration;
+        subtitlesOff = false;
+        selectedSubtitleLanguage = SubtitleSelection.normalize(option.language);
         player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build());
         subtitleStatus.setText("Loading " + option.label); subtitleStatus.setVisibility(View.VISIBLE);
+        subtitleWorkerUsesNoiroData = option.usesNoiroData();
         subtitleWorker = new Thread(() -> {
             final String[] stage = {"Contacting the subtitle add-on"};
             try {
-                String url = AddonSubtitles.start(option);
+                String url = AddonSubtitles.start(option, this::subtitleTransferAllowed);
                 boolean job = AddonSubtitles.noiroJob(url), resumedJob = false;
                 while (subtitleActive(run)) {
                     String state = "complete", info = "Subtitles ready";
                     String download = url;
                     if (job) {
                         stage[0] = "Reading Noiro AI translation progress";
-                        org.json.JSONObject status = AccountHttp.call(url.replace("complete.vtt", "status.json"), null, "");
+                        org.json.JSONObject status = AddonSubtitles.progress(url, this::subtitleTransferAllowed);
                         state = status.optString("state");
                         if (state.equals("paused") && !resumedJob && !option.aiEndpoint.isEmpty()) {
-                            option.jobUrl = null; url = AddonSubtitles.start(option); resumedJob = true; continue;
+                            option.jobUrl = null; url = AddonSubtitles.start(option, this::subtitleTransferAllowed); resumedJob = true; continue;
                         }
                         info = "Noiro AI · " + status.optInt("translated") + "/" + status.optInt("total");
                         if (state.equals("waiting") || state.equals("failed")) info += status.optString("errorCode").equals("provider_http_429") ? " · provider quota reached" : state.equals("failed") ? " · translation failed" : " · waiting for translation";
                         download = url.replace("complete.vtt", state.equals("complete") ? "complete.vtt" : "partial.vtt");
                     }
                     stage[0] = "Downloading subtitle text";
-                    List<TimedSubtitles.Cue> cues = TimedSubtitles.parse(AddonSubtitles.text(download, option.language));
+                    List<TimedSubtitles.Cue> cues = TimedSubtitles.parse(AddonSubtitles.text(download, option.language, this::subtitleTransferAllowed));
+                    if (cues.isEmpty() && state.equals("complete")) throw new java.io.IOException("empty_subtitle");
                     final String label = info; final boolean done = state.equals("complete");
                     main.post(() -> { if (!subtitleActive(run)) return; externalCues = cues; subtitleStatus.setText(label);
+                        if (done && !option.url.isEmpty() && option.aiEndpoint.isEmpty()) trackWatchedAddon(option, option.language);
                         if (done) main.postDelayed(() -> { if (subtitleActive(run)) subtitleStatus.setVisibility(View.GONE); }, 5000); });
                     if (done || state.equals("failed")) break;
                     Thread.sleep(5000);
                 }
             } catch (InterruptedException stopped) { Thread.currentThread().interrupt(); }
             catch (Exception unavailable) {
-                main.post(() -> { if (subtitleActive(run)) { String reason = unavailable instanceof AccountHttp.Failure ? ((AccountHttp.Failure)unavailable).code : unavailable.getClass().getSimpleName();
+                main.post(() -> { if (subtitleActive(run)) {
+                    if (!alternatives.isEmpty()) {
+                        selectAddonSubtitle(alternatives.get(0), alternatives.subList(1, alternatives.size()));
+                        return;
+                    }
+                    String reason = unavailable instanceof AccountHttp.Failure ? ((AccountHttp.Failure)unavailable).code : unavailable.getClass().getSimpleName();
                     subtitleStatus.setTag(reason);
                     subtitleStatus.setText(reason.equals("provider_login_required") ? "Noiro Subtitles needs OpenSubtitles sign-in refreshed at noiro.tv. Then retry AI translation here."
                             : reason.equals("provider_rate_limited") ? "Noiro Subtitles has reached the subtitle provider limit. Try again later or choose an existing subtitle."
@@ -1249,7 +1461,15 @@ public class NoiroPlayerActivity extends Activity {
         }, "addon-subtitles"); subtitleWorker.start();
     }
     private void stopSubtitleWorker() {
+        subtitleWorkerUsesNoiroData = false;
         subtitleGeneration++; if (subtitleWorker != null) subtitleWorker.interrupt();
+        watchedAddon = null;
+        watchedAddonSeen = watchedAddonSaved = false;
+    }
+
+    private void trackWatchedAddon(AddonSubtitles.Option option, String language) {
+        watchedAddon = option;
+        watchedAddonLanguage = language;
     }
     private void renderCaptions() {
         List<Cue> current = selectedSubtitle == null ? embeddedCues : addonCaption.isEmpty()
@@ -1363,7 +1583,9 @@ public class NoiroPlayerActivity extends Activity {
         ScrollView scroll = new ScrollView(this); scroll.setFillViewport(false);
         LinearLayout options = new LinearLayout(this); options.setOrientation(LinearLayout.VERTICAL); scroll.addView(options);
         body.addView(scroll, new LinearLayout.LayoutParams(-1, Math.round(410 * k)));
-        String[] titles = {"Text size", "Text color", "Background", "Text edge", "Position", "Auto-select languages", "Allow Noiro AI translation"};
+        String[] titles = {"Text size", "Text color", "Background", "Text edge", "Position", "Auto-select languages",
+                Ui.string(this, R.string.subtitle_transfer_automatic), "Translate embedded subtitles",
+                Ui.string(this, R.string.subtitle_transfer_setting)};
         String[][] choices = {SubtitlePreferences.SIZES, SubtitlePreferences.COLORS, SubtitlePreferences.BACKGROUNDS,
                 SubtitlePreferences.EDGES, SubtitlePreferences.POSITIONS};
         TextView[] rows = new TextView[titles.length];
@@ -1373,7 +1595,11 @@ public class NoiroPlayerActivity extends Activity {
             rows[4].setText(titles[4] + "   ·   " + subtitlePreferences.positionLabel());
             List<String> names = new ArrayList<>(); for (String code : subtitlePreferences.languages) names.add(SubtitleSelection.name(code));
             rows[5].setText(titles[5] + "   ·   " + (names.isEmpty() ? "Off" : String.join(" → ", names)));
-            rows[6].setText(titles[6] + "   ·   " + (subtitlePreferences.autoGemini ? "On" : "Off"));
+            rows[7].setText(titles[7] + "   ·   " + (SubtitlePreferences.embeddedTranslation(this) ? "On" : "Off"));
+            rows[6].setText(titles[6] + "   ·   " + Ui.string(this, SubtitlePreferences.automaticTranslation(this)
+                    ? R.string.subtitle_transfer_on : R.string.subtitle_transfer_off));
+            rows[8].setText(titles[8] + "   ·   " + Ui.string(this, subtitleTransferAllowed()
+                    ? R.string.subtitle_transfer_on : R.string.subtitle_transfer_off));
             applyCaptionAppearance(); renderCaptions();
             SubtitleAppearance.apply(preview, subtitlePreferences, k);
             preview.setCues(java.util.Collections.singletonList(new Cue.Builder().setText("Subtitle preview · ČĆŽŠĐ čćžšđ").build()));
@@ -1381,18 +1607,25 @@ public class NoiroPlayerActivity extends Activity {
         for (int i = 0; i < rows.length; i++) {
             final int field = i;
             rows[i] = TvUi.button(this, k, "", v -> {
+                if (field == 8) { subtitleDataSettings(refresh); return; }
+                if (field == 7) { SubtitlePreferences.toggleEmbeddedTranslation(this); refresh.run(); return; }
                 if (field == 5) { autoSubtitleLanguages(refresh); return; }
                 if (field == 3) { subtitleEdgeSettings(refresh); return; }
                 if (field == 4) { subtitlePosition(); return; }
                 if (field == 6) {
+                    if (SubtitlePreferences.automaticTranslation(this)) {
+                        SubtitlePreferences.setAutomaticTranslation(this, false);
+                        refresh.run();
+                        return;
+                    }
                     if (!NoiroAccount.ready()) {
                         Toast.makeText(this, "AI translation uses optional Noiro cloud access. Existing subtitles remain available for free.", Toast.LENGTH_LONG).show();
                         return;
                     }
-                    showBottom(new AlertDialog.Builder(this).setTitle("Allow Noiro AI translation")
-                            .setMessage("When a preferred language has no existing subtitle, allow Noiro to translate. Uses the Translate to setting when selected and your Noiro Subtitles translation allowance.")
-                            .setNegativeButton("Off", (d,w) -> { subtitlePreferences.autoGemini = false; subtitlePreferences.save(this); refresh.run(); })
-                            .setPositiveButton("On", (d,w) -> { subtitlePreferences.autoGemini = true; subtitlePreferences.save(this); refresh.run(); }).create());
+                    withSubtitleTransfer(true, () -> {
+                        SubtitlePreferences.setAutomaticTranslation(this, true);
+                        refresh.run();
+                    });
                     return;
                 }
                 int[] values = {subtitlePreferences.size, subtitlePreferences.color, subtitlePreferences.background, subtitlePreferences.edge, subtitlePreferences.position};
@@ -1420,6 +1653,24 @@ public class NoiroPlayerActivity extends Activity {
         showBottom(dialog);
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> { subtitlePreferences.resetAppearance(); subtitlePreferences.save(this); refresh.run(); });
         rows[0].requestFocus();
+    }
+
+    private void subtitleDataSettings(Runnable refresh) {
+        if (!subtitleTransferAllowed()) {
+            withSubtitleTransfer(false, refresh);
+            return;
+        }
+        showBottom(new AlertDialog.Builder(this).setTitle(Ui.string(this, R.string.subtitle_transfer_setting))
+                .setMessage(Ui.string(this, R.string.subtitle_transfer_revoke_message))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(Ui.string(this, R.string.subtitle_transfer_revoke), (dialog, which) -> {
+                    SubtitlePreferences.revokeTransfer(this);
+                    if (subtitleWorkerUsesNoiroData) {
+                        stopSubtitleWorker();
+                        subtitleStatus.setVisibility(View.GONE);
+                    }
+                    refresh.run();
+                }).create());
     }
     private void autoSubtitleLanguages(Runnable refresh) {
         List<String> selected = new ArrayList<>(subtitlePreferences.languages);
@@ -1541,40 +1792,222 @@ public class NoiroPlayerActivity extends Activity {
         player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon().clearOverridesOfType(C.TRACK_TYPE_TEXT)
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).addOverride(choice.track).build());
     }
-    private void maybeAutoSelectSubtitles() {
-        if (fixtureMode() || request.trailer() || autoSubtitleAttempted || player == null || player.getCurrentTracks().getGroups().isEmpty()) return;
-        autoSubtitleAttempted = true;
-        List<String> preferred = new ArrayList<>(subtitlePreferences.languages);
-        String target = subtitlePreferences.translationTarget;
-        if (subtitlePreferences.autoGemini && NoiroAccount.ready() && !target.isEmpty()) {
-            preferred.remove(target);
-            preferred.add(0, target);
-        }
-        if (preferred.isEmpty()) return;
-        EmbeddedChoice embedded = embeddedChoice(preferred);
-        if (embedded != null) { chooseEmbedded(embedded); if (embedded.rank == 0) return; }
-        else player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build());
-        final int run = ++autoSubtitleGeneration; boolean allowGemini = subtitlePreferences.autoGemini && NoiroAccount.ready();
-        subtitleStatus.setText("Searching preferred subtitles…"); subtitleStatus.setVisibility(View.VISIBLE);
-        autoSubtitleDiscovery = new Thread(() -> {
-            try {
-                List<AddonSubtitles.Option> options = AddonSubtitles.discover(request.owner, request.type, request.videoId, request.source, target);
-                List<String> languages = new ArrayList<>(); List<Boolean> noiro = new ArrayList<>(), ai = new ArrayList<>();
-                for (AddonSubtitles.Option option : options) { languages.add(option.language); noiro.add(option.label.startsWith("Noiro Subtitles ·")); ai.add(!option.aiEndpoint.isEmpty()); }
-                int index = SubtitleSelection.addon(preferred, languages, noiro, ai, allowGemini);
-                main.post(() -> {
-                    if (run != autoSubtitleGeneration || player == null || isFinishing()
-                            || !ownerCurrent(request.owner)) return;
-                    subtitleStatus.setVisibility(View.GONE);
-                    EmbeddedChoice current = embeddedChoice(preferred);
-                    if (index >= 0 && (current == null || SubtitleSelection.rank(preferred, options.get(index).language) < current.rank)) selectAddonSubtitle(options.get(index));
-                    else if (current != null) chooseEmbedded(current);
-                });
-            } catch (Exception unavailable) {
-                main.post(() -> { if (run == autoSubtitleGeneration && player != null) subtitleStatus.setVisibility(View.GONE); });
+
+    private boolean useExistingEmbeddedSubtitle(String target) {
+        for (Tracks.Group group : player.getCurrentTracks().getGroups()) {
+            if (group.getType() != C.TRACK_TYPE_TEXT) continue;
+            for (int i = 0; i < group.length; i++) {
+                Format format = group.getTrackFormat(i);
+                if (!group.isTrackSupported(i) || (format.selectionFlags & C.SELECTION_FLAG_FORCED) != 0
+                        || !target.equals(SubtitleSelection.normalize(format.language))) continue;
+                selectedSubtitle = null;
+                externalCues = java.util.Collections.emptyList();
+                addonCaption = "";
+                requestedAddonLanguage = "";
+                selectedSubtitleLanguage = target;
+                selectedSubtitleLabel = format.label == null ? "" : format.label;
+                textTrackApplied = manualSubtitleChoice = true;
+                subtitlesOff = false;
+                chooseEmbedded(new EmbeddedChoice(new TrackSelectionOverride(group.getMediaTrackGroup(), i), 0));
+                subtitleStatus.setVisibility(View.GONE);
+                renderCaptions();
+                return true;
             }
-        }, "preferred-subtitles"); autoSubtitleDiscovery.start();
+        }
+        return false;
     }
+    private SubtitleRelease subtitleRelease(Request playback, boolean measured) {
+        Format format = measured && player != null ? player.getVideoFormat() : null;
+        return new SubtitleRelease(playback.source.filename, playback.source.name + " " + playback.source.description,
+                format == null ? 0 : format.frameRate);
+    }
+    private SubtitleHistory subtitleHistory(Request playback) {
+        return SubtitleHistory.load(this, playback.owner, playback.videoId, playback.source, subtitleRelease(playback, false));
+    }
+    private List<String> preferredAddonLanguages(SubtitleHistory history, boolean translate) {
+        List<String> preferred = new ArrayList<>(subtitlePreferences.languages);
+        String first = requestedAddonLanguage.isEmpty() && translate ? subtitlePreferences.translationTarget : requestedAddonLanguage;
+        if (!first.isEmpty()) {
+            preferred.remove(first);
+            preferred.add(0, first);
+        }
+        if (preferred.isEmpty() && !history.language.isEmpty()) preferred.add(history.language);
+        return preferred;
+    }
+    private List<AddonSubtitles.Option> rankedSubtitles(Request playback, List<AddonSubtitles.Option> options,
+                                                       SubtitleRelease release, SubtitleHistory history, boolean compatible) {
+        java.util.Map<AddonSubtitles.Option, Integer> scores = new java.util.HashMap<>();
+        List<AddonSubtitles.Option> ranked = new ArrayList<>();
+        for (AddonSubtitles.Option option : options) {
+            boolean exact = history.exact(playback.owner, option);
+            if (compatible && !exact && !option.matchesVideo && release.timingConflict(option.release)) continue;
+            int score = release.score(option.release) * 10;
+            if (exact || option.matchesVideo) score += 10_000;
+            if (exact) score += 2_000;
+            else if (score >= 0 && history.preferredProvider(playback.owner, option)) score += 5;
+            if (option.label.startsWith("Noiro Subtitles ·")) score++;
+            if ("en".equals(SubtitleSelection.normalize(option.language))) score++;
+            if (option.url.isEmpty()) score -= 10_000;
+            scores.put(option, score);
+            ranked.add(option);
+        }
+        ranked.sort((first, second) -> Integer.compare(scores.get(second), scores.get(first)));
+        return ranked;
+    }
+    private AddonSubtitles.Option translationSource(List<AddonSubtitles.Option> ranked, String target) {
+        AddonSubtitles.Option best = null;
+        for (AddonSubtitles.Option option : ranked) {
+            if (option.url.isEmpty()) continue;
+            if (target.equals(SubtitleSelection.normalize(option.language))) return option;
+            if (best == null) best = option;
+        }
+        return best;
+    }
+
+    private boolean hasEmbeddedText() {
+        if (player.isCurrentMediaItemLive()) return false;
+        for (Tracks.Group group : player.getCurrentTracks().getGroups()) {
+            if (group.getType() != C.TRACK_TYPE_TEXT) continue;
+            for (int i = 0; i < group.length; i++) {
+                if (group.isTrackSupported(i) && MimeTypes.APPLICATION_MEDIA3_CUES.equals(group.getTrackFormat(i).sampleMimeType))
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    private void applyPreferredAddon(Request playback, List<AddonSubtitles.Option> options, boolean explicit) {
+        SubtitleRelease release = subtitleRelease(playback, true);
+        SubtitleHistory history = subtitleHistory(playback);
+        boolean translate = SubtitlePreferences.automaticTranslation(this) && subtitleTransferAllowed()
+                && playback.owner.signedIn() && NoiroAccount.ready();
+        List<String> preferred = preferredAddonLanguages(history, translate);
+        EmbeddedChoice embedded = explicit || !requestedAddonLanguage.isEmpty() ? null : embeddedChoice(preferred);
+        int embeddedRank = embedded == null ? Integer.MAX_VALUE : embedded.rank;
+        String target = translate && !preferred.isEmpty() ? preferred.get(0) : "";
+        boolean translateEmbedded = !explicit && requestedAddonLanguage.isEmpty() && !target.isEmpty()
+                && embeddedRank > 0 && SubtitlePreferences.embeddedTranslation(this) && hasEmbeddedText();
+        List<AddonSubtitles.Option> ranked = rankedSubtitles(playback, options, release, history, true);
+        AddonSubtitles.Option best = null, ai = null;
+        int bestRank = Integer.MAX_VALUE;
+        boolean alignedAddon = ranked.stream().anyMatch(option -> !option.url.isEmpty()
+                && (option.matchesVideo || history.exact(playback.owner, option)));
+        for (AddonSubtitles.Option option : ranked) {
+            int rank = SubtitleSelection.rank(preferred, option.language);
+            if (option.url.isEmpty()) {
+                if (translate && !target.isEmpty() && rank == 0) ai = option;
+            } else if ((!translate || !alignedAddon || option.matchesVideo || history.exact(playback.owner, option))
+                    && (best == null || rank < bestRank)) {
+                best = option;
+                bestRank = rank;
+            }
+        }
+        if (best != null && bestRank != Integer.MAX_VALUE && (bestRank < embeddedRank
+                || bestRank == embeddedRank && (history.exact(playback.owner, best)
+                || subtitlePreferences.languages.isEmpty() && history.preferredProvider(playback.owner, best)))
+                && (bestRank == 0 || target.isEmpty())) {
+            selectBestAddon(best, ranked);
+        } else if (translateEmbedded) {
+            translateDirectSubtitle(playback, options, null, target);
+        } else if (!target.isEmpty() && embeddedRank > 0 && (best != null || ai != null)) {
+            if (best != null) translateDirectSubtitle(playback, options, best, target);
+            else selectAddonSubtitle(ai);
+        } else if (embedded != null) {
+            chooseEmbedded(embedded);
+        } else if (best != null && (explicit || bestRank != Integer.MAX_VALUE)) {
+            selectBestAddon(best, ranked);
+        } else if (!explicit && !target.isEmpty() && SubtitlePreferences.embeddedTranslation(this)) {
+            translateDirectSubtitle(playback, options, null, target);
+        } else if (explicit) {
+            Toast.makeText(this, "No matching add-on subtitle. You can select a track manually.", Toast.LENGTH_LONG).show();
+        }
+    }
+    private void maybeAutoSelectSubtitles() {
+        if (fixtureMode() || request.trailer() || autoSubtitleAttempted || player == null
+                || player.getCurrentTracks().getGroups().isEmpty()) return;
+        autoSubtitleAttempted = true;
+        Request playback = request;
+        SubtitleHistory history = subtitleHistory(playback);
+        boolean translate = SubtitlePreferences.automaticTranslation(this) && subtitleTransferAllowed()
+                && playback.owner.signedIn() && NoiroAccount.ready();
+        List<String> preferred = preferredAddonLanguages(history, translate);
+        if (preferred.isEmpty()) return;
+
+        EmbeddedChoice embedded = embeddedChoice(preferred);
+        if (embedded != null) {
+            chooseEmbedded(embedded);
+            if (embedded.rank == 0 && history.provider.isEmpty() && requestedAddonLanguage.isEmpty()) return;
+        } else {
+            player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build());
+        }
+        boolean scanEmbedded = translate && requestedAddonLanguage.isEmpty() && history.provider.isEmpty()
+                && SubtitlePreferences.embeddedTranslation(this) && hasEmbeddedText()
+                && (embedded == null || embedded.rank > 0);
+        String language = preferred.get(0);
+        String target = translate ? language : subtitlePreferences.translationTarget;
+        int run = ++autoSubtitleGeneration;
+        subtitleStatus.setText(scanEmbedded ? "Looking for saved subtitles…" : "Searching preferred subtitles…");
+        subtitleStatus.setVisibility(View.VISIBLE);
+        autoSubtitleDiscovery = new Thread(() -> {
+            List<TimedSubtitles.Cue> saved = restoreReplaySubtitle(playback, language);
+            if (!saved.isEmpty() || scanEmbedded) {
+                main.post(() -> {
+                    if (!autoSubtitleActive(playback, run)) return;
+                    if (saved.isEmpty()) {
+                        translateDirectSubtitle(playback, null, null, target);
+                    } else {
+                        applyDirectSubtitles(language, saved);
+                        subtitleStatus.setVisibility(View.GONE);
+                    }
+                });
+                return;
+            }
+            List<AddonSubtitles.Option> options;
+            try {
+                options = AddonSubtitles.discover(playback.owner, playback.type, playback.videoId, playback.source, target,
+                        this::subtitleTransferAllowed);
+            } catch (InterruptedException stopped) {
+                Thread.currentThread().interrupt();
+                return;
+            } catch (Exception unavailable) {
+                options = java.util.Collections.emptyList();
+            }
+            List<AddonSubtitles.Option> found = options;
+            main.post(() -> {
+                if (!autoSubtitleActive(playback, run)) return;
+                subtitleStatus.setVisibility(View.GONE);
+                applyPreferredAddon(playback, found, false);
+            });
+        }, "preferred-subtitles");
+        autoSubtitleDiscovery.start();
+    }
+
+    private boolean autoSubtitleActive(Request playback, int run) {
+        return run == autoSubtitleGeneration && playback == request && player != null
+                && !isFinishing() && !isDestroyed() && ownerCurrent(playback.owner);
+    }
+
+    private String preferredTranslationLanguage() {
+        if (!subtitlePreferences.languages.isEmpty()) return subtitlePreferences.languages.get(0);
+        return subtitlePreferences.translationTarget;
+    }
+
+    private List<TimedSubtitles.Cue> restoreReplaySubtitle(Request playback, String language) {
+        if (!playback.owner.signedIn()) return java.util.Collections.emptyList();
+        java.io.File file = replaySubtitle(playback, language);
+        if (!file.isFile()) return java.util.Collections.emptyList();
+        try (java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(
+                new java.io.FileInputStream(file), java.nio.charset.StandardCharsets.UTF_8))) {
+            StringBuilder text = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) text.append(line).append('\n');
+            return TimedSubtitles.parse(text.toString());
+        } catch (java.io.IOException unavailable) {
+            return java.util.Collections.emptyList();
+        }
+    }
+
     private void cancelAutoSubtitles() {
         autoSubtitleGeneration++; if (autoSubtitleDiscovery != null) autoSubtitleDiscovery.interrupt();
     }

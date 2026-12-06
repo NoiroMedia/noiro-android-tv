@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wetrakr_title">WeTrakr</string>
+    <string name="wetrakr_connected">WeTrakr подключён на этом телевизоре</string>
+    <string name="wetrakr_disconnected">WeTrakr не подключён</string>
+    <string name="wetrakr_help">Создайте приложение WeTrakr или откройте его настройки на %1$s и укажите идентификатор клиента.</string>
+    <string name="wetrakr_client_id">Идентификатор клиента</string>
+    <string name="wetrakr_connect">Подключить WeTrakr</string>
+    <string name="wetrakr_retry">Повторить синхронизацию</string>
+    <string name="wetrakr_disconnect">Отключить WeTrakr</string>
+    <string name="wetrakr_done">Готово</string>
+    <string name="wetrakr_pending">Ожидают синхронизации (%1$d)</string>
+    <string name="wetrakr_client_required">Укажите идентификатор клиента.</string>
+    <string name="wetrakr_requesting">Запрашиваем код подключения…</string>
+    <string name="wetrakr_storage_failed">Не удалось обновить подключение на этом телевизоре. Попробуйте ещё раз.</string>
+    <string name="wetrakr_unavailable">Не удалось связаться с WeTrakr. Проверьте подключение к Интернету и попробуйте ещё раз.</string>
+    <string name="wetrakr_qr">QR-код для активации WeTrakr</string>
+    <string name="wetrakr_pair_help">Отсканируйте QR-код или откройте этот адрес на другом устройстве. Введите код и подтвердите подключение.</string>
+    <string name="wetrakr_code">Код активации %1$s</string>
+    <string name="wetrakr_waiting">Ожидаем подтверждения…</string>
+    <string name="wetrakr_disconnect_help">Отключить WeTrakr на этом телевизоре?</string>
+    <string name="wetrakr_declined">Запрос на подключение отклонён. Начните подключение заново.</string>
+    <string name="wetrakr_expired">Срок действия кода истёк. Запросите новый код.</string>
+    <string name="wetrakr_invalid_client">WeTrakr не распознал идентификатор клиента. Проверьте настройки приложения и попробуйте ещё раз.</string>
+</resources>

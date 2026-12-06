@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_catalog_organize">Startseitenkataloge verwalten</string>
+    <string name="home_catalog_hidden_item">Ausgeblendet · %1$s</string>
+    <string name="home_catalog_reset">Standardeinstellungen wiederherstellen</string>
+    <string name="home_catalog_empty">Auf der Startseite sind noch keine Kataloge geladen.</string>
+    <string name="home_catalog_move_up">Nach oben verschieben</string>
+    <string name="home_catalog_move_down">Nach unten verschieben</string>
+    <string name="home_catalog_hide">Auf der Startseite ausblenden</string>
+    <string name="home_catalog_show">Auf der Startseite anzeigen</string>
+    <string name="home_catalog_rename">Auf diesem TV umbenennen</string>
+    <string name="home_catalog_clear_name">Originaltitel verwenden</string>
+    <string name="home_catalog_save">Speichern</string>
+    <string name="home_catalog_invalid_name">Gib einen Titel mit maximal 64 Zeichen ein.</string>
+    <string name="home_catalog_save_failed">Das Kataloglayout konnte auf diesem TV nicht gespeichert werden.</string>
+</resources>

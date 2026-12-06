@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="noiro_privacy_title">Política de privacidade</string>
+    <string name="noiro_privacy_summary">O Noiro para Android TV envia consultas de catálogo e de pesquisa aos serviços de metadados que utiliza. Se você conectar o Stremio ou o Plex, o Noiro usa a conexão para carregar e reproduzir as fontes disponíveis.\n\nAs listas, os perfis de visualização e o progresso da reprodução podem ser armazenados nesta TV. Os recursos opcionais na nuvem do Noiro usam sua conta vinculada. A tradução de legendas envia o texto das legendas e os idiomas escolhidos ao Noiro.\n\nPara dúvidas sobre privacidade, entre em contato com o suporte do Noiro.</string>
+</resources>

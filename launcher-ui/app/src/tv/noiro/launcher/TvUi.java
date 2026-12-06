@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.ColorFilter;
@@ -48,6 +49,24 @@ final class TvUi {
 
     static float k(Activity a) {
         return a.getResources().getDisplayMetrics().widthPixels / 1920f;
+    }
+
+    static Bitmap qrBitmap(Qr qr, int targetSize) {
+        int modules = qr.size + 8;
+        int scale = Math.max(1, targetSize / modules);
+        int side = modules * scale;
+        Bitmap image = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(image);
+        canvas.drawColor(Color.WHITE);
+        Paint dark = new Paint();
+        dark.setColor(Color.BLACK);
+        for (int y = 0; y < qr.size; y++) {
+            for (int x = 0; x < qr.size; x++) {
+                if (qr.dark(x, y)) canvas.drawRect((x + 4) * scale, (y + 4) * scale,
+                        (x + 5) * scale, (y + 5) * scale, dark);
+            }
+        }
+        return image;
     }
 
     static TextView text(Context c, float k, float size, Typeface face, int color) {
@@ -610,7 +629,7 @@ final class TvUi {
     }
 
     /** A check in a dark circle at the poster's top right: seen. */
-    private static View seenBadge(Context c, float k) {
+    static View seenBadge(Context c, float k) {
         TextView b = text(c, k, 24, Ui.semibold, INK);
         b.setText("✓");
         b.setGravity(Gravity.CENTER);
@@ -620,7 +639,7 @@ final class TvUi {
         return b;
     }
 
-    private static FrameLayout.LayoutParams badgeParams(float k) {
+    static FrameLayout.LayoutParams badgeParams(float k) {
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Math.round(44 * k), Math.round(44 * k), Gravity.TOP | Gravity.END);
         lp.topMargin = lp.rightMargin = Math.round(10 * k);
         return lp;

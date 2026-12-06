@@ -106,6 +106,10 @@ public class JSONObject {
  public JSONObject put(String key,Object value){values.put(key,value);return this;}
  public String optString(String key){return optString(key,"");}
  public String optString(String key,String fallback){Object v=values.get(key);return v instanceof String?(String)v:fallback;}
+ public Object opt(String k){return values.get(k);}
+ public int length(){return values.size();}
+ public JSONObject getJSONObject(String k){return (JSONObject)values.get(k);}
+ public JSONArray getJSONArray(String k){return (JSONArray)values.get(k);}
  public int optInt(String key){return (int)optLong(key);}
  public long optLong(String key){Object v=values.get(key);return v instanceof Number?((Number)v).longValue():0;}
  public double optDouble(String key,double fallback){Object v=values.get(key);return v instanceof Number?((Number)v).doubleValue():fallback;}
@@ -119,6 +123,7 @@ import java.util.*;
 public class JSONArray {
  private final List<Object> values=new ArrayList<>();
  public JSONArray put(Object value){values.add(value);return this;}
+ public String optString(int i){return String.valueOf(values.get(i));}
  public int length(){return values.size();}
  public JSONObject optJSONObject(int index){Object value=values.get(index);return value instanceof JSONObject?(JSONObject)value:null;}
  public JSONObject getJSONObject(int index){return (JSONObject)values.get(index);}
@@ -135,28 +140,72 @@ final class NoiroAccount {
  static boolean ready(){return true;}
  static JSONObject progress(JSONObject change,AccountState expected){return response;}
 }
+final class StudioHome {
+ static String selection(android.content.Context c, AccountState owner){return viewer;}
+ static String viewer="main";
+ static String art(org.json.JSONObject data,String key){return data.optString(key);}
+ static JSONObject heroMetadata(JSONObject... sources) {
+  JSONObject hero=new JSONObject();
+  for(String key:new String[]{"description","released","releaseInfo","year","genres","runtime","background","logo","imdbRating"}){
+   for(JSONObject source:sources){
+    if(source==null)continue;
+    Object value=source.opt(key);
+    if(value==null||"".equals(value)||"null".equals(value)){
+     if("description".equals(key))value=source.opt("overview");
+     if("released".equals(key)){
+      value=source.opt("release_date");
+      if(value==null||"".equals(value))value=source.opt("first_air_date");
+     }
+    }
+    if(value!=null&&!"".equals(value)&&!"null".equals(value)){hero.put(key,value);break;}
+   }
+  }
+  return hero;
+ }
+ static final java.util.Map<String,org.json.JSONObject> pages=new java.util.HashMap<>();
+ static final java.util.List<String> calls=new java.util.ArrayList<>();
+ static org.json.JSONObject continuePage(AccountState owner,String profile,String source){
+  calls.add(profile+":"+source);return pages.getOrDefault(source,new org.json.JSONObject().put("active",false));
+ }
+}
 final class WatchProgress {
  static boolean failFlush;
  static void init(Context ignored){}
  static void flush(AccountState ignored)throws Exception {if(failFlush)throw new Exception("pending upload unavailable");}
- static JSONArray local(AccountState ignored){throw new AssertionError("cloud feed used local history");}
+ static JSONArray local(AccountState ignored){throw new AssertionError("cloud Main used local history");}
+ static JSONArray local(AccountState ignored,String viewer){
+  if ("main".equals(viewer)) throw new AssertionError("cloud Main used local history");
+  return new JSONArray();
+ }
+}
+final class ViewingSync {
+ static boolean sourceUnavailable(JSONObject item){return item==null||"unavailable".equals(item.optString("status"));}
 }
 final class AppIdentity {static boolean standalone(Context ignored){return false;}}
-final class FreeCatalog {static JSONObject metadata(String type,String id){throw new AssertionError("cloud feed used free metadata");}}
-final class PlayerSessionPolicy {static final class Episode {}}
+final class FreeCatalog {
+ static final java.util.Map<String,JSONObject> metadata=new java.util.HashMap<>();
+ static final java.util.Map<String,Integer> requests=new java.util.concurrent.ConcurrentHashMap<>();
+ static JSONObject metadata(String type,String id)throws Exception {
+  requests.merge(id,1,Integer::sum);
+  JSONObject result=metadata.get(id);
+  if(result==null||!"series".equals(type))throw new java.io.IOException("no matching public metadata");
+  return result;
+ }
+}
 final class PlayerEpisodes {static java.util.List<PlayerSessionPolicy.Episode> fromMetadata(String id,JSONObject data){throw new AssertionError("cloud feed used local episodes");}}
 final class LocalContinue {
- static JSONArray project(JSONArray saved,java.util.Map<String,java.util.List<PlayerSessionPolicy.Episode>> rosters,long now){throw new AssertionError("cloud feed used local projection");}
- static java.util.List<String> completedSeries(JSONArray saved){throw new AssertionError("cloud feed used local projection");}
+ static JSONArray project(JSONArray saved,java.util.Map<String,java.util.List<PlayerSessionPolicy.Episode>> rosters,long now){return new JSONArray();}
+ static java.util.List<String> completedSeries(JSONArray saved){return java.util.Collections.emptyList();}
  static java.util.Set<String> mediaKeys(JSONArray saved){throw new AssertionError("cloud feed used local projection");}
 }
 final class Tmdb {
+ static final java.util.Map<String,JSONObject> results=new java.util.HashMap<>();
  static boolean isSeen(Context context,String kind,int id){return false;}
- static JSONObject get(String path){return new JSONObject();}
+ static JSONObject get(String path){return results.getOrDefault(path,new JSONObject());}
 }
 final class Recs {
  static final class Pick {
-  int id,ratingCount;double rating;String kind,title,meta,poster,backdrop,imdb,logo;UpNext.Item continuing;
+  int id,ratingCount;double rating;String kind,title,meta,poster,backdrop,imdb,logo;UpNext.Item continuing;JSONObject hero;
  }
 }
 ''',
@@ -200,10 +249,53 @@ public class FeedHarness {
    NoiroAccount.response=response(2,false,6);feed.pause();feed.resume();
    Handler.until(()->!feed.items().isEmpty()&&feed.items().get(0).continuing.videoId.equals(id(0)+":2:6"));
    check(feed.items().size()==2,"an unavailable queued upload must not block reading fresh progress");
+   JSONObject policy=new JSONObject().put("enabled",true).put("accountHistory",true)
+       .put("sources",new JSONArray().put("wetrakr")).put("mode","merged");
+   StudioHome.pages.put("",new JSONObject().put("active",true).put("continueWatching",policy));
+   JSONArray series=new JSONArray()
+       .put(new JSONObject().put("id",id(20)).put("type","series").put("name","Into the Dark").put("videoId",id(20)+":1:6").put("upNext",true).put("lastWatched","1700000000"))
+       .put(new JSONObject().put("id",id(19)).put("type","series").put("name","YAGA").put("description","Provider synopsis").put("videoId",id(19)+":1:4").put("upNext",true).put("lastWatched","2026-11-22T19:00:00Z"))
+       .put(new JSONObject().put("id",id(21)).put("type","series").put("name","Unsolved Mysteries").put("videoId",id(21)+":1:2").put("resumePercent",33))
+       .put(new JSONObject().put("id",id(19)).put("type","series").put("name","YAGA older").put("videoId",id(19)+":1:3"))
+       .put(new JSONObject().put("id",id(22)).put("type","series").put("name","Details only"));
+   StudioHome.pages.put("wetrakr",new JSONObject().put("source","wetrakr").put("items",series));
+   StudioHome.viewer="another-viewer";StudioHome.calls.clear();
+   feed.selectionChanged();check(feed.items().isEmpty(),"profile switch clears Main immediately");
+   Handler.until(()->feed.items().size()==4);
+   check(StudioHome.calls.equals(Arrays.asList("another-viewer:","another-viewer:wetrakr")),"use only the selected viewer and source");
+   check(feed.items().get(0).title.equals("YAGA")&&feed.items().get(0).continuing.videoId.endsWith(":1:4"),"newest episode wins");
+   check(feed.items().get(2).continuing.progress==33&&!feed.items().get(3).continuing.playable(),"resume percent and details-only titles");
+   check("Provider synopsis".equals(feed.items().get(0).hero.optString("description")),
+       "provider synopsis is available before a separate metadata lookup");
+   Recs.Pick tmdbPick=feed.items().stream().filter(p->id(20).equals(p.imdb)).findFirst().orElseThrow();
+   Tmdb.results.put("/find/"+id(20)+"?external_source=imdb_id",new JSONObject().put("tv_results",
+       new JSONArray().put(new JSONObject().put("id",2000).put("overview","TMDB synopsis")
+           .put("first_air_date","2026-05-02").put("poster_path","/poster.jpg").put("backdrop_path","/backdrop.jpg"))));
+   feed.enrich(tmdbPick);
+   Handler.until(()->tmdbPick.hero!=null&&"TMDB synopsis".equals(tmdbPick.hero.optString("description")));
+   check(!FreeCatalog.requests.containsKey(id(20)),"complete TMDB metadata needs no Cinemeta fallback");
+   Recs.Pick fallbackPick=feed.items().stream().filter(p->id(21).equals(p.imdb)).findFirst().orElseThrow();
+   FreeCatalog.metadata.put(id(21),new JSONObject().put("id",id(21)).put("description","Cinemeta synopsis"));
+   feed.enrich(fallbackPick);
+   Handler.until(()->fallbackPick.hero!=null&&"Cinemeta synopsis".equals(fallbackPick.hero.optString("description")));
+   check(FreeCatalog.requests.getOrDefault(id(21),0)==1,"a TMDB miss uses a single public metadata fallback");
+   policy.put("sources",new JSONArray().put("trakt").put("wetrakr")).put("mode","separate");
+   StudioHome.pages.put("trakt",new JSONObject().put("source","trakt").put("failed",true));
+   StudioContinue.Result partial=StudioContinue.read(NoiroAccount.owner,StudioHome.viewer);
+   check(partial.unavailable&&partial.items.get(0).continuing.group.equals("WeTrakr"),"other selected sources survive an outage");
+   check(partial.items.get(0).title.equals("Into the Dark"),"separate rows preserve provider order");
+   policy.put("accountHistory",false);
+   check(StudioContinue.read(NoiroAccount.owner,StudioHome.viewer).items.isEmpty(),"external history requires consent");
+   policy.put("accountHistory",true);
+   policy.put("enabled",false);feed.resume();Handler.until(()->feed.items().isEmpty());
+   check(StudioHome.calls.get(StudioHome.calls.size()-1).endsWith(":"),"disabled feed does not fetch history");
+   StudioHome.pages.clear();
+   check(StudioContinue.read(NoiroAccount.owner,StudioHome.viewer).items.isEmpty(),"unpublished secondary profile cannot use Main history");
   } finally {feed.destroy();}
  }
 }
 ''',
         }
-        self.run_harness(['UpNext.java', 'UpNextPolicy.java', 'UpNextLocalPolicy.java', 'AccountState.java'],
+        self.run_harness(['UpNext.java', 'StudioContinue.java', 'UpNextPolicy.java', 'UpNextLocalPolicy.java',
+                          'AccountState.java', 'PlayerSessionPolicy.java'],
                          fixtures, 'tv.noiro.launcher.FeedHarness')

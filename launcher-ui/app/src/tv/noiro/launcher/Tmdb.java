@@ -85,7 +85,8 @@ final class Tmdb {
      */
     static JSONObject get(String path) throws IOException, JSONException {
         if (!hasKey()) throw new IOException("Manage your connection at noiro.tv, then refresh Stremio & Noiro.");
-        String full = path + (path.contains("language=") ? "" : (path.contains("?") ? "&" : "?") + "language=" + lang());
+        boolean localized = path.contains("?language=") || path.contains("&language=");
+        String full = localized ? path : path + (path.contains("?") ? "&" : "?") + "language=" + lang();
         long now = System.currentTimeMillis();
         synchronized (CACHE) {
             Object[] hit = CACHE.get(full);

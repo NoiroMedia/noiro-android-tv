@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subtitle_transfer_title">Noiro’ya altyazı verileri göndermeye izin verilsin mi?</string>
+    <string name="subtitle_transfer_message">Altyazıları çevirmek için Noiro ve çeviri hizmeti altyazı metnini, film veya bölüm kimliğini ve seçilen dilleri alır. Noiro Subtitles eklentisinin araması dosya adını, boyutunu veya özetini de gönderebilir. Oynatma sırasında tercih ettiğiniz dilde kayıtlı bir çeviriyi bulmak için zamanlama parmak izi ve altyazı bölümü sayısı gönderilebilir.</string>
+    <string name="subtitle_transfer_automatic_detail">Otomatik yapay zekâ çevirisi, sonraki oynatımlarda tercih edilen dilde altyazı yoksa aynı verileri gönderebilir.</string>
+    <string name="subtitle_transfer_allow">İzin ver</string>
+    <string name="subtitle_transfer_allow_automatic">Otomatik çeviriye izin ver</string>
+    <string name="subtitle_transfer_automatic">Otomatik yapay zekâ çevirisi</string>
+    <string name="subtitle_transfer_setting">Yapay zekâ için altyazı verileri</string>
+    <string name="subtitle_transfer_on">Açık</string>
+    <string name="subtitle_transfer_off">Kapalı</string>
+    <string name="subtitle_transfer_revoke_message">Bu TV’de yapay zekâ için altyazı verisi gönderme izni kapatılsın mı? Gömülü, sıradan eklenti altyazıları ve cihazda kayıtlı altyazılar kullanılabilir.</string>
+    <string name="subtitle_transfer_revoke">İzni kapat</string>
+</resources>

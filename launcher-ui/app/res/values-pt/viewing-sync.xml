@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="viewing_sync_title">Sincronização de reprodução</string>
+    <string name="viewing_sync_stremio_disconnected">Sessão do Stremio encerrada</string>
+    <string name="viewing_sync_stremio_connected">Stremio conectado</string>
+    <string name="viewing_sync_connect_status">Conecte o Stremio para salvar seu progresso</string>
+    <string name="viewing_sync_connect_info">Conecte sua conta pelo código QR do Stremio para usar Continuar assistindo nesta TV.</string>
+    <string name="viewing_sync_local_status">Progresso nesta TV</string>
+    <string name="viewing_sync_local_info">Seu progresso fica nesta TV com esta conta do Stremio. Para sincronizar entre dispositivos, vincule a mesma conta do Stremio ao Noiro Supporter.</string>
+    <string name="viewing_sync_cloud_status">Perfil principal · Nuvem do Noiro conectada</string>
+    <string name="viewing_sync_cloud_info">Sincronizar agora envia um lote de alterações pendentes e atualiza Continuar assistindo no seu perfil principal. O progresso registrado no modo local fica nesta TV.</string>
+    <string name="viewing_sync_now">Sincronizar agora</string>
+    <string name="viewing_sync_working">Sincronizando…</string>
+    <string name="viewing_sync_success">Perfil principal atualizado.</string>
+    <string name="viewing_sync_partial">Perfil principal atualizado. Consulte o estado abaixo.</string>
+    <string name="viewing_sync_unavailable">Não foi possível sincronizar com a nuvem do Noiro. Seu progresso salvo continua disponível nesta TV.</string>
+    <string name="viewing_sync_stremio_connect">Conectar Stremio com código QR</string>
+    <string name="viewing_sync_stremio_manage">Gerenciar conta do Stremio</string>
+    <string name="viewing_sync_manage_cloud">Gerenciar nuvem do Noiro</string>
+    <string name="viewing_sync_check">Verificar sincronização</string>
+    <string name="viewing_sync_checking">Verificando…</string>
+    <string name="viewing_sync_checked">Perfil principal verificado. Nenhuma atualização de reprodução foi enviada.</string>
+    <string name="viewing_sync_check_unavailable">Não foi possível verificar a nuvem Noiro.</string>
+    <string name="viewing_sync_source_available">Disponível</string>
+    <string name="viewing_sync_source_not_connected">Não conectado</string>
+    <string name="viewing_sync_source_disabled">Desativado</string>
+    <string name="viewing_sync_source_reconnect">Reconexão necessária</string>
+    <string name="viewing_sync_source_unavailable">Indisponível</string>
+    <string name="viewing_sync_source_unknown">Estado desconhecido</string>
+    <string name="viewing_sync_pending_count">Atualizações na fila desta TV: %1$d</string>
+    <string name="viewing_sync_upload_unconfirmed">Não foi possível confirmar o envio.</string>
+</resources>

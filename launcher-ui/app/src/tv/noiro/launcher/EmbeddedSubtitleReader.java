@@ -27,7 +27,11 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -36,9 +40,10 @@ import java.util.regex.Pattern;
 final class EmbeddedSubtitleReader {
     private static final int MAX_SAMPLE_BYTES = 256 * 1024;
     private static final int MAX_CUES = 10_000;
-    private static final int FIRST_WINDOW = 4, SECOND_WINDOW = 32;
+    private static final int FIRST_WINDOW = 4, FOLLOW_UP_WINDOW = 16, SEEK_PREVIEW_WINDOWS = 3;
     private static final int PREVIEW_READ_BYTES = 512 * 1024, FULL_READ_BYTES = 8 * 1024 * 1024;
     private static final long PREVIEW_LOOKBACK_MS = 8_000;
+    private static final long FIRST_FLUSH_MS = 1_500, FOLLOW_UP_FLUSH_MS = 7_500;
     private static final long SEEK_PREVIEW_AFTER_MS = 45_000;
     private static final long SEEK_PREVIEW_TIMEOUT_MS = 5_000;
     private static final long SEEK_PREVIEW_BYTES = 32L * 1024 * 1024;
@@ -56,14 +61,26 @@ final class EmbeddedSubtitleReader {
         }
     }
 
+    static Result saved(StremioStreams.Source source, AccountState owner, String video, String target,
+                        java.util.function.BooleanSupplier permitted) throws Exception {
+        if (!permitted.getAsBoolean() || !StreamPolicy.web(source.url, true)) return null;
+        Input index = new Input(source, 32 * 1024);
+        return MatroskaSubtitleIndex.read(index, null, target, 0, (timing, count, kind) -> {
+            java.util.concurrent.FutureTask<List<TimedSubtitles.Cue>> lookup = new java.util.concurrent.FutureTask<>(
+                    () -> DirectSubtitles.cached(owner, video, target, timing, count, kind, permitted));
+            lookup.run();
+            return lookup;
+        }, null, null, true);
+    }
+
     static Result read(StremioStreams.Source source, String target, long durationMs, long positionMs,
                        MatroskaSubtitleIndex.CacheLookup cache, Consumer<Result> preview, Consumer<Integer> progress) throws IOException {
         if (!StreamPolicy.web(source.url, true)) throw new IOException("unsupported_source");
         Input index = new Input(source, 32 * 1024);
-        PreviewWindow window = new PreviewWindow(target, positionMs, preview);
+        PreviewWindow window = preview == null ? null : new PreviewWindow(target, positionMs, preview);
         try {
             Result indexed = MatroskaSubtitleIndex.read(index, () -> new Input(index, 8 * 1024),
-                    target, positionMs, cache, window::indexed, progress);
+                    target, positionMs, cache, window == null ? null : window::indexed, progress);
             if (indexed != null) return indexed;
         } catch (InterruptedException stopped) {
             Thread.currentThread().interrupt();
@@ -71,12 +88,14 @@ final class EmbeddedSubtitleReader {
         } catch (IOException | ArithmeticException unavailable) {
             index.checkCancelled();
         }
-        return scan(index, target, durationMs, window, progress, positionMs >= SEEK_PREVIEW_AFTER_MS);
+        return scan(index, target, durationMs, window, progress, window != null && positionMs >= SEEK_PREVIEW_AFTER_MS);
     }
 
     private static Result scan(Input resolved, String target, long durationMs, PreviewWindow preview,
                                Consumer<Integer> progress, boolean allowPreviewSeek) throws IOException {
-        Input input = new Input(resolved, preview.batches == 0 ? PREVIEW_READ_BYTES : FULL_READ_BYTES);
+        boolean previewing = preview != null && preview.batches < SEEK_PREVIEW_WINDOWS;
+        Input input = new Input(resolved, previewing ? PREVIEW_READ_BYTES : FULL_READ_BYTES);
+        input.readAhead = !previewing;
         Extractor[] extractors = new DefaultExtractorsFactory().setTextTrackTranscodingEnabled(true)
                 .createExtractors(Uri.parse(input.source.url), Collections.emptyMap());
         boolean resumeFromStart = false;
@@ -121,19 +140,25 @@ final class EmbeddedSubtitleReader {
                         break;
                     }
                 }
-                preview.accept(output, false, false);
-                if (preview.batches > 0 || android.os.SystemClock.elapsedRealtime() >= previewDeadline)
+                if (preview != null) preview.accept(output, false, false);
+                if (previewing && (preview.batches >= SEEK_PREVIEW_WINDOWS
+                        || android.os.SystemClock.elapsedRealtime() >= previewDeadline)) {
+                    previewing = false;
                     input.window = FULL_READ_BYTES;
+                    input.readAhead = true;
+                }
                 int percent = durationMs > 0 ? (int) Math.min(99, output.latestCue * 100.0 / durationMs) : 0;
                 if (percent > last) { last = percent; progress.accept(percent); }
             }
             if (!resumeFromStart) {
+                if (preview != null) preview.accept(output, false, true);
                 Track complete = output.best(target, true);
                 return complete == null ? null : new Result(complete.cues, complete.language);
             }
         } catch (IllegalStateException invalid) {
             throw new IOException("embedded_subtitle_unreadable");
         } finally {
+            input.stopReadAhead();
             for (Extractor extractor : extractors) extractor.release();
         }
         return scan(resolved, target, durationMs, preview, progress, false);
@@ -150,13 +175,16 @@ final class EmbeddedSubtitleReader {
         }
         PositionHolder seek = new PositionHolder();
         long deadline = android.os.SystemClock.elapsedRealtime() + SEEK_PREVIEW_TIMEOUT_MS;
+        int batches = preview.batches;
         while (android.os.SystemClock.elapsedRealtime() < deadline
                 && input.getPosition() - point.position < SEEK_PREVIEW_BYTES) {
             input.checkCancelled();
             int result = extractor.read(input, seek);
             if (result == Extractor.RESULT_END_OF_INPUT) break;
             if (result == Extractor.RESULT_SEEK) input.move(seek.position);
-            if (preview.accept(output, true, false)) return;
+            preview.accept(output, true, false);
+            if (preview.batches - batches >= SEEK_PREVIEW_WINDOWS) return;
+            if (preview.batches > batches) input.window = PREVIEW_READ_BYTES;
         }
         preview.accept(output, true, true);
     }
@@ -165,8 +193,10 @@ final class EmbeddedSubtitleReader {
         final String target;
         final long positionMs, startMs;
         final Consumer<Result> receive;
-        int batches, next;
-        private long startAfter = -1;
+        private final Map<Long, Set<Long>> sentTimings = new HashMap<>();
+        int batches;
+        private int next, seekNext;
+        private long windowWaitingSince = -1;
 
         PreviewWindow(String target, long positionMs, Consumer<Result> receive) {
             this.target = target;
@@ -177,37 +207,51 @@ final class EmbeddedSubtitleReader {
 
         void indexed(Result result) {
             if (result.cues.isEmpty()) return;
-            for (TimedSubtitles.Cue cue : result.cues) startAfter = Math.max(startAfter, cue.start);
+            for (TimedSubtitles.Cue cue : result.cues)
+                sentTimings.computeIfAbsent(cue.start, ignored -> new HashSet<>()).add(cue.end);
+            windowWaitingSince = -1;
             batches++;
             receive.accept(result);
         }
 
         SeekPoint seekPoint(SeekMap map) {
-            if (batches != 0 || !map.isSeekable()) return null;
+            if (batches >= SEEK_PREVIEW_WINDOWS || !map.isSeekable()) return null;
             SeekPoint point = map.getSeekPoints(startMs * 1000).first;
             return point.position > 0 && point.timeUs > 0 && point.timeUs <= positionMs * 1000 ? point : null;
         }
 
-        boolean accept(Output output, boolean exploratory, boolean flushSmallWindow) {
-            if (!output.ready) return false;
+        void accept(Output output, boolean exploratory, boolean flushSmallWindow) {
+            if (!output.ready) return;
             Track track = output.best(target, false);
-            if (track == null) return false;
+            if (track == null) return;
             List<TimedSubtitles.Cue> cues = track.cues;
-            int offset = exploratory ? 0 : next;
-            while (offset < cues.size()) {
-                TimedSubtitles.Cue cue = cues.get(offset);
-                if (cue.end > startMs && cue.start > startAfter) break;
-                offset++;
+            int offset = exploratory ? seekNext : next;
+            while (offset < cues.size() && !eligible(cues.get(offset))) offset++;
+            if (exploratory) seekNext = offset;
+            else next = offset;
+            if (offset == cues.size()) return;
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (windowWaitingSince < 0) windowWaitingSince = now;
+            int limit = batches == 0 ? FIRST_WINDOW : FOLLOW_UP_WINDOW;
+            long maxWait = batches == 0 ? FIRST_FLUSH_MS : FOLLOW_UP_FLUSH_MS;
+            boolean flush = flushSmallWindow || now - windowWaitingSince >= maxWait;
+            if (!flush && cues.size() - offset < limit) return;
+            List<TimedSubtitles.Cue> nearby = new ArrayList<>(limit);
+            int end = offset;
+            while (end < cues.size() && nearby.size() < limit) {
+                TimedSubtitles.Cue cue = cues.get(end++);
+                if (eligible(cue)) nearby.add(cue);
             }
-            if (!exploratory) next = offset;
-            int limit = batches == 0 ? FIRST_WINDOW : SECOND_WINDOW;
-            int available = cues.size() - offset;
-            if (flushSmallWindow) limit = Math.min(limit, available);
-            if (limit == 0 || available < limit) return false;
-            List<TimedSubtitles.Cue> nearby = new ArrayList<>(cues.subList(offset, offset + limit));
-            if (!exploratory) next += limit;
+            if (nearby.size() < limit && !flush) return;
+            if (exploratory) seekNext = end;
+            else next = end;
+            nearby.sort(java.util.Comparator.comparingLong(cue -> cue.start));
             indexed(new Result(nearby, track.language));
-            return true;
+        }
+
+        private boolean eligible(TimedSubtitles.Cue cue) {
+            Set<Long> endings = sentTimings.get(cue.start);
+            return cue.end > startMs && (endings == null || !endings.contains(cue.end));
         }
     }
 
@@ -304,7 +348,7 @@ final class EmbeddedSubtitleReader {
 
     static int rank(String language, String target, boolean forced, boolean sdh, boolean preferred) {
         int rank = forced ? 100 : 0;
-        if (!language.equals("en")) rank += language.equals(target) ? 10 : language.equals("und") ? 30 : 20;
+        if (!language.equals(target)) rank += language.equals("en") ? 10 : language.equals("und") ? 30 : 20;
         return rank + (sdh ? 2 : 0) + (preferred ? 0 : 1);
     }
 
@@ -360,6 +404,48 @@ final class EmbeddedSubtitleReader {
             this.readTimeout = readTimeout;
             header = resolved.header;
             identity = resolved.identity;
+        }
+
+        // Speculate one bounded range only after the full scan shows forward progress.
+        private boolean readAhead;
+        private long pendingOffset, lastEnd = -1;
+        private java.util.concurrent.FutureTask<Input> pending;
+
+        private void stopReadAhead() {
+            if (pending != null) pending.cancel(true);
+            pending = null;
+        }
+
+        private void loadForRead(long at) throws IOException {
+            boolean sequential = at >= lastEnd && lastEnd >= 0 && at - lastEnd < window;
+            if (pending != null && at >= pendingOffset && at - pendingOffset < window) {
+                try {
+                    Input next = pending.get();
+                    if (at < next.cachedAt + next.cached.length) {
+                        cached = next.cached;
+                        cachedAt = next.cachedAt;
+                        endpoint = next.endpoint;
+                    }
+                } catch (InterruptedException stopped) {
+                    Thread.currentThread().interrupt();
+                    throw new java.io.InterruptedIOException();
+                } catch (java.util.concurrent.ExecutionException unavailable) {
+                    // Retry the requested offset through the ordinary validated path.
+                }
+            }
+            stopReadAhead();
+            if (at < cachedAt || at >= cachedAt + cached.length) load(at);
+            lastEnd = cachedAt + cached.length;
+            if (readAhead && sequential && lastEnd < length) {
+                final long start = lastEnd;
+                Input next = new Input(this, window);
+                pendingOffset = start;
+                pending = new java.util.concurrent.FutureTask<>(() -> {
+                    next.load(start);
+                    return next;
+                });
+                new Thread(pending, "embedded-read-ahead").start();
+            }
         }
 
         private void load(long offset) throws IOException {
@@ -445,7 +531,7 @@ final class EmbeddedSubtitleReader {
                     System.arraycopy(header, (int) at, target, offset, read);
                     return read;
                 }
-                load(at);
+                loadForRead(at);
             }
             int inCache = (int) (at - cachedAt);
             int read = Math.min(count, cached.length - inCache);

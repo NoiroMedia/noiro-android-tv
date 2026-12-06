@@ -12,7 +12,10 @@ public class App extends Application {
         super.onCreate();
         Prefs.init(this);
         NoiroAccount.init(this);
+        NoiroIdentity.init(this);
+        registerActivityLifecycleCallbacks(new KidsMode());
         registerActivityLifecycleCallbacks(new LauncherAccessMonitor());
+        registerActivityLifecycleCallbacks(new NoiroIdentityMonitor());
         Tmdb.init(this);
     }
 

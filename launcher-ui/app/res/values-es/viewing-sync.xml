@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="viewing_sync_title">Sincronización de reproducción</string>
+    <string name="viewing_sync_stremio_disconnected">Sesión de Stremio cerrada</string>
+    <string name="viewing_sync_stremio_connected">Stremio conectado</string>
+    <string name="viewing_sync_connect_status">Conecta Stremio para guardar tu progreso</string>
+    <string name="viewing_sync_connect_info">Conecta tu cuenta con el código QR de Stremio para usar Seguir viendo en este televisor.</string>
+    <string name="viewing_sync_local_status">Progreso en este televisor</string>
+    <string name="viewing_sync_local_info">Tu progreso se guarda en este televisor con esta cuenta de Stremio. Para sincronizar entre dispositivos, vincula la misma cuenta de Stremio a Noiro Supporter.</string>
+    <string name="viewing_sync_cloud_status">Perfil principal · Nube de Noiro conectada</string>
+    <string name="viewing_sync_cloud_info">Sincronizar ahora envía un lote de cambios pendientes y actualiza Seguir viendo en tu perfil principal. El progreso registrado solo en modo local se queda en este televisor.</string>
+    <string name="viewing_sync_now">Sincronizar ahora</string>
+    <string name="viewing_sync_working">Sincronizando…</string>
+    <string name="viewing_sync_success">Perfil principal actualizado.</string>
+    <string name="viewing_sync_partial">Perfil principal actualizado. Consulta el estado abajo.</string>
+    <string name="viewing_sync_unavailable">No se pudo sincronizar con la nube de Noiro. Tu progreso guardado sigue disponible en este televisor.</string>
+    <string name="viewing_sync_stremio_connect">Conectar Stremio con código QR</string>
+    <string name="viewing_sync_stremio_manage">Gestionar cuenta de Stremio</string>
+    <string name="viewing_sync_manage_cloud">Gestionar nube de Noiro</string>
+    <string name="viewing_sync_check">Comprobar sincronización</string>
+    <string name="viewing_sync_checking">Comprobando…</string>
+    <string name="viewing_sync_checked">Perfil principal comprobado. No se enviaron actualizaciones de reproducción.</string>
+    <string name="viewing_sync_check_unavailable">No se pudo comprobar la nube de Noiro.</string>
+    <string name="viewing_sync_source_available">Disponible</string>
+    <string name="viewing_sync_source_not_connected">Sin conexión</string>
+    <string name="viewing_sync_source_disabled">Desactivado</string>
+    <string name="viewing_sync_source_reconnect">Vuelve a conectar</string>
+    <string name="viewing_sync_source_unavailable">No disponible</string>
+    <string name="viewing_sync_source_unknown">Estado desconocido</string>
+    <string name="viewing_sync_pending_count">Actualizaciones en cola en este televisor: %1$d</string>
+    <string name="viewing_sync_upload_unconfirmed">No se pudo confirmar el envío.</string>
+</resources>

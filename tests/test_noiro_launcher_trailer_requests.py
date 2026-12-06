@@ -10,11 +10,19 @@ SOURCE = ROOT / "launcher-ui/app/src/tv/noiro/launcher"
 
 
 class TrailerRequestTests(unittest.TestCase):
-    def test_request_lifetime_is_page_and_account_bound_not_catalog_generation(self):
+    def test_request_lifetime_and_trailer_routing_by_build(self):
         harness = r'''package tv.noiro.launcher;
+class BuildConfig {
+ static boolean PLAY_DISTRIBUTION, LISTING_CAPTURE_QA;
+}
 public class TrailerRequestHarness {
  static void check(boolean value,String message){if(!value)throw new AssertionError(message);}
  public static void main(String[] args){
+  check(!TrailerPlaybackPolicy.usesYouTubeApp(),"The standalone app plays trailers locally");
+  BuildConfig.PLAY_DISTRIBUTION=true;
+  check(TrailerPlaybackPolicy.usesYouTubeApp(),"The Play Store build opens YouTube");
+  BuildConfig.LISTING_CAPTURE_QA=true;
+  check(!TrailerPlaybackPolicy.usesYouTubeApp(),"The Sony QA build plays trailers locally");
   TrailerPlaybackPolicy requests=new TrailerPlaybackPolicy();
   AccountState owner=new AccountState("synthetic-auth","synthetic-uid","Synthetic account","",0);
   Object page=new Object();int catalogGeneration=1;
@@ -43,6 +51,9 @@ public class TrailerRequestHarness {
   check(TrailerPlaybackPolicy.failureMessage("trailer_unavailable").contains("Plex"),"Provider failure explains that this trailer is unavailable");
   check(TrailerPlaybackPolicy.failureMessage("supporter_required").contains("cloud"),"Access failure points to cloud verification");
   check(TrailerPlaybackPolicy.failureMessage("rate_limited").contains("Wait"),"Rate limit gives a retry instruction");
+  check(TrailerPlaybackPolicy.tryAlternate("trailer_unavailable"),"A missing Plex source allows another provider");
+  check(!TrailerPlaybackPolicy.tryAlternate("account_link_required") && !TrailerPlaybackPolicy.tryAlternate("rate_limited"),
+      "Access or rate limits retain the relevant message");
   String untrusted="https://private.invalid/video?token=synthetic-secret";
   check(!TrailerPlaybackPolicy.failureMessage(untrusted).contains(untrusted),"Raw failures/media links never enter viewer messages");
   System.out.println("PASS: trailer refresh independence, account/page ownership, cancellation, replacement and safe errors");

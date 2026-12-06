@@ -27,6 +27,7 @@ public class TmdbLoginActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (KidsMode.blockAdultScreen(this)) return;
         if (!Tmdb.hasKey()) {
             startActivity(new android.content.Intent(this, TmdbSetupActivity.class));
             finish();

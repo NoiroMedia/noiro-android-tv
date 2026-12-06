@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="configure_home_title">Ana ekranı yapılandır</string>
+    <string name="configure_home_help">Noiro profillerinizin ana ekran kataloglarını ve koleksiyonlarını düzenleyin.</string>
+    <string name="configure_home_reload">Yeniden yükle</string>
+    <string name="configure_home_load_failed">Ana ekran düzenleyicisi yüklenemedi. Tekrar denemek için Yenile’yi seçin.</string>
+    <string name="configure_home_webview_unavailable">Ana ekran düzenleyicisi bu TV’de kullanılamıyor.</string>
+    <string name="configure_home_exit_title">Ana ekran yapılandırmasından çıkılsın mı?</string>
+    <string name="configure_home_exit_message">Çıkmadan önce değişikliklerinizi kaydedin veya uygulayın.</string>
+    <string name="configure_home_leave">Çık</string>
+    <string name="configure_home_open_external">Bu bağlantıyı telefonda açın</string>
+    <string name="configure_home_qr_code">Bu bağlantının QR kodu</string>
+    <string name="configure_home_export_failed">Dosya dışa aktarılamadı.</string>
+    <string name="configure_home_pointer">TV işaretçisi</string>
+    <string name="configure_home_pointer_on">İşaretçi açık</string>
+    <string name="configure_home_pointer_help">Oklarla işaretçiyi hareket ettirin. OK ile seçin, Menü ile araç çubuğuna dönün.</string>
+    <string name="configure_home_done">Bitti</string>
+    <string name="configure_home_import_failed">Dosya seçici bu TV’de kullanılamıyor.</string>
+    <string name="configure_home_update_required">TV’de hesap değiştirdikten sonra Ana ekranı yapılandır seçeneğini yeniden açın.</string>
+    <string name="configure_home_sign_in">Stremio’yu bağla</string>
+    <string name="configure_home_sign_in_required">Düzenleyiciyi açmak için Noiro ile kullandığınız Stremio hesabını bağlayın.</string>
+</resources>

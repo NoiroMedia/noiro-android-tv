@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subtitle_transfer_title">Permitir o envio de dados de legendas ao Noiro?</string>
+    <string name="subtitle_transfer_message">Para traduzir legendas, o Noiro e seu serviço de tradução recebem o texto, o identificador do filme ou episódio e os idiomas selecionados. A busca pelo complemento Noiro Subtitles também pode enviar o nome, o tamanho ou o hash do arquivo da fonte. Durante a reprodução, uma impressão digital dos tempos e a quantidade de blocos podem ser enviadas para encontrar uma tradução salva no idioma preferido.</string>
+    <string name="subtitle_transfer_automatic_detail">A tradução automática por IA pode enviar esses dados em reproduções futuras se não houver legendas no idioma preferido.</string>
+    <string name="subtitle_transfer_allow">Permitir</string>
+    <string name="subtitle_transfer_allow_automatic">Permitir tradução automática</string>
+    <string name="subtitle_transfer_automatic">Tradução automática por IA</string>
+    <string name="subtitle_transfer_setting">Dados de legendas por IA</string>
+    <string name="subtitle_transfer_on">Ligado</string>
+    <string name="subtitle_transfer_off">Desligado</string>
+    <string name="subtitle_transfer_revoke_message">Desativar a permissão para enviar dados de legendas por IA nesta TV? Legendas integradas, de complementos comuns e salvas no dispositivo continuam disponíveis.</string>
+    <string name="subtitle_transfer_revoke">Desativar permissão</string>
+</resources>

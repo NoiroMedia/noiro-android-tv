@@ -21,6 +21,8 @@ public class JSONObject {
  static Map<String,Object> copy(Map<String,Object> data){Map<String,Object> out=new LinkedHashMap<>();for(String key:data.keySet())out.put(key,detached(data.get(key)));return out;}
  public JSONObject put(String key,Object value){values.put(key,value);return this;}public Object remove(String key){return values.remove(key);}public int length(){return values.size();}public Iterator<String> keys(){return values.keySet().iterator();}
  public String optString(String key){return optString(key,"");}public String optString(String key,String fallback){Object value=values.get(key);return value==null?fallback:String.valueOf(value);}
+ public Object opt(String k){return values.get(k);}
+ public JSONArray getJSONArray(String k){return (JSONArray)values.get(k);}
  public String getString(String key){if(!values.containsKey(key))throw new IllegalArgumentException(key);return String.valueOf(values.get(key));}
  public JSONObject optJSONObject(String key){Object value=values.get(key);return value instanceof JSONObject?(JSONObject)value:null;}public JSONObject getJSONObject(String key){JSONObject value=optJSONObject(key);if(value==null)throw new IllegalArgumentException(key);return value;}
  public JSONArray optJSONArray(String key){Object value=values.get(key);return value instanceof JSONArray?(JSONArray)value:null;}
@@ -31,6 +33,7 @@ public class JSONObject {
     "org/json/JSONArray.java": r'''package org.json;
 import java.util.*;
 public class JSONArray {
+ public String optString(int i){return getString(i);}
  final List<Object> values=new ArrayList<>();public JSONArray(){}JSONArray(JSONArray saved){for(Object value:saved.values)values.add(JSONObject.detached(value));}
  public JSONArray put(Object value){values.add(value);return this;}public int length(){return values.size();}public String getString(int index){return String.valueOf(values.get(index));}
  public Object opt(int index){return index>=0&&index<values.size()?values.get(index):null;}public JSONObject optJSONObject(int index){Object value=opt(index);return value instanceof JSONObject?(JSONObject)value:null;}public JSONObject getJSONObject(int index){JSONObject value=optJSONObject(index);if(value==null)throw new IllegalArgumentException();return value;}
@@ -67,17 +70,56 @@ public class Handler {
  public static void until(BooleanSupplier condition)throws Exception{long until=System.nanoTime()+TimeUnit.SECONDS.toNanos(8);while(!condition.getAsBoolean()){if(System.nanoTime()>until)throw new AssertionError("async operation timed out");Runnable task=tasks.poll(50,TimeUnit.MILLISECONDS);if(task!=null)task.run();}}
 }
 ''',
+    "tv/noiro/launcher/StudioHome.java": r'''package tv.noiro.launcher;
+import org.json.*;import java.util.*;
+class StudioHome {
+ static String selection(android.content.Context c, AccountState owner){return viewer;}
+ static String viewer="main";
+ static String art(org.json.JSONObject data,String key){return data.optString(key);}
+ static JSONObject heroMetadata(JSONObject... sources) {
+  JSONObject hero=new JSONObject();
+  for(String key:new String[]{"description","released","releaseInfo","year","genres","runtime","background","logo","imdbRating"}){
+   for(JSONObject source:sources){
+    if(source==null)continue;
+    Object value=source.opt(key);
+    if(value==null||"".equals(value)||"null".equals(value)){
+     if("description".equals(key))value=source.opt("overview");
+     if("released".equals(key)){
+      value=source.opt("release_date");
+      if(value==null||"".equals(value))value=source.opt("first_air_date");
+     }
+    }
+    if(value!=null&&!"".equals(value)&&!"null".equals(value)){hero.put(key,value);break;}
+   }
+  }
+  return hero;
+ }
+ static final java.util.Map<String,org.json.JSONObject> pages=new java.util.HashMap<>();
+ static final java.util.List<String> calls=new java.util.ArrayList<>();
+ static org.json.JSONObject continuePage(AccountState owner,String profile,String source){
+  calls.add(profile+":"+source);return pages.getOrDefault(source,new org.json.JSONObject().put("active",false));
+ }
+}
+''',
     "tv/noiro/launcher/LocalDependencies.java": r'''package tv.noiro.launcher;
 import android.content.*;import org.json.*;import java.util.*;import java.util.concurrent.*;import java.util.concurrent.atomic.*;
 class AppIdentity {static boolean standalone(Context context){return context.packageName.equals("tv.noiro.androidtv");}}
 class NoiroAccount {
  static volatile AccountState owner=new AccountState("session-A","uid-A","Viewer","",0);static volatile boolean cloud;static final AtomicInteger reads=new AtomicInteger(),writes=new AtomicInteger();
+ static JSONArray cloudItems=new JSONArray(),cloudSources=new JSONArray();
  static AccountState current(){return owner;}static boolean ready(){return cloud;}
+ static JSONObject progress(JSONObject body,AccountState expected,java.util.function.BooleanSupplier allowed){
+  if(!allowed.getAsBoolean())throw new AssertionError("Cancelled upload reached cloud");
+  return progress(body,expected);
+ }
  static JSONObject progress(JSONObject body,AccountState expected){if(!cloud)throw new AssertionError("Free app contacted Noiro cloud");
-  if(body==null){reads.incrementAndGet();return new JSONObject().put("items",new JSONArray()).put("sources",new JSONArray());}
+  if(body==null){reads.incrementAndGet();return new JSONObject().put("items",cloudItems).put("sources",cloudSources);}
   writes.incrementAndGet();JSONArray accepted=new JSONArray(),changes=body.optJSONArray("changes");for(int i=0;i<changes.length();i++)accepted.put(changes.optJSONObject(i).optString("eventId"));
   return new JSONObject().put("accepted",accepted);
  }
+}
+class ViewingSync {
+ static boolean sourceUnavailable(JSONObject item){return item==null||"unavailable".equals(item.optString("status"));}
 }
 class FreeCatalog {
  static final Map<String,JSONObject> metadata=new ConcurrentHashMap<>();static final AtomicInteger requests=new AtomicInteger();static volatile CountDownLatch gate;
@@ -85,7 +127,7 @@ class FreeCatalog {
 }
 class AccountHttp {static JSONObject call(String url,JSONObject body,String token){throw new AssertionError("Unexpected network "+url);}}
 class Tmdb {static boolean isSeen(Context context,String kind,int id){return false;}static JSONObject get(String path){throw new AssertionError("Free app used TMDB");}}
-class Recs {static final class Pick {int id,ratingCount;double rating;String kind,title,meta,poster="",backdrop="",imdb="",logo="";UpNext.Item continuing;}}
+class Recs {static final class Pick {int id,ratingCount;double rating;String kind,title,meta,poster="",backdrop="",imdb="",logo="";UpNext.Item continuing;JSONObject hero;}}
 ''',
 }
 
@@ -98,7 +140,7 @@ public class LocalContinueHarness {
    .put("state",new JSONObject().put("video_id",video).put("timeOffset",position).put("duration",duration)));}
  static JSONArray saved(JSONArray events){return events;}
  static JSONObject episode(String id,String date){return new JSONObject().put("id",id).put("released",date).put("title",id);}
- static JSONObject metadata(String id,JSONObject...episodes){JSONArray videos=new JSONArray();for(JSONObject episode:episodes)videos.put(episode);return new JSONObject().put("id",id).put("poster","https://images.invalid/"+id+".jpg").put("background","https://images.invalid/"+id+"-wide.jpg").put("videos",videos);}
+ static JSONObject metadata(String id,JSONObject...episodes){JSONArray videos=new JSONArray();for(JSONObject episode:episodes)videos.put(episode);return new JSONObject().put("id",id).put("description","Cinemeta synopsis").put("poster","https://images.invalid/"+id+".jpg").put("background","https://images.invalid/"+id+"-wide.jpg").put("videos",videos);}
  static void project()throws Exception {
   String id="tt1000001";long now=java.time.Instant.parse("2026-11-20T00:00:00Z").toEpochMilli();
   JSONObject meta=metadata(id,episode(id+":2:2","2026-11-21"),episode(id+":2:1","2026-11-19"),episode(id+":1:9","2026-11-18"),episode(id+":0:1","2020-01-01"));
@@ -148,7 +190,8 @@ public class LocalContinueHarness {
   Context context=new Context();AccountState owner=NoiroAccount.owner;String series="tt1000020",film="tt1000021";
   check(WatchProgress.record(context,owner,"series",series+":1:1","Show",100000,100000,true),"completed series saved");
   check(WatchProgress.record(context,owner,"movie",film,"Film",30000,100000,false),"partial film saved");
-  FreeCatalog.metadata.put(series,metadata(series,episode(series+":1:1","2020-01-01"),episode(series+":1:2","2020-01-02")));
+  FreeCatalog.metadata.put(series,metadata(series,episode(series+":1:1","2020-01-01"),episode(series+":1:2","2020-01-02"),
+    episode(series+":1:3","2020-01-03"),episode(series+":1:4","2999-01-01")));
   FreeCatalog.metadata.put(film,metadata(film));FreeCatalog.gate=new CountDownLatch(1);
   UpNext feed=new UpNext(context,()->{});
   try {
@@ -161,9 +204,28 @@ public class LocalContinueHarness {
    Recs.Pick movie=null;for(Recs.Pick pick:feed.items())if(pick.continuing.id.equals(film))movie=pick;
    final Recs.Pick finalMovie=movie;feed.enrich(finalMovie);Handler.until(()->!finalMovie.poster.isEmpty());
    check(finalMovie.poster.startsWith("https://images.invalid/"),"free artwork comes directly from Cinemeta");
+   check("Cinemeta synopsis".equals(finalMovie.hero.optString("description")),"local Cinemeta enrichment retains hero metadata");
    check(UpNext.setHidden(context,owner,next.continuing,0,true),"local dismissal recorded");
    check(feed.items().size()==1,"existing hidden filtering remains active");
    UpNext.setHidden(context,owner,next.continuing,0,false);
+   check(UpNext.updateEpisodeWatchMarks(context,owner,"main",List.of(series+":1:2"),true),"manual episode mark saved");
+   feed.localWatchChanged();
+   check(feed.items().size()==2&&feed.items().get(1).continuing.videoId.equals(series+":1:3"),"only selected episode advances");
+   check(!UpNext.episodeWatched(context,owner,series+":1:3"),"successor is still unwatched");
+   check(UpNext.updateEpisodeWatchMarks(context,owner,"main",List.of(series+":1:3"),true),"second episode can be marked separately");
+   feed.localWatchChanged();
+   check(feed.items().size()==1&&feed.items().get(0).continuing.id.equals(film),"a future successor does not appear or affect other titles");
+   check(UpNext.updateEpisodeWatchMarks(context,owner,"main",List.of(series+":1:2"),false),"manual mark can be undone");
+   check(!UpNext.episodeWatched(context,owner,series+":1:2")&&UpNext.episodeWatched(context,owner,series+":1:3"),"undo changes only one episode");
+   feed.localWatchChanged();
+   check(feed.items().get(1).continuing.videoId.equals(series+":1:2"),"undo restores original card");
+   List<String> range=List.of(series+":1:1",series+":1:2");
+   check(!UpNext.updateEpisodeWatchMarks(context,owner,"other",range,true),"another viewer cannot change this feed");
+   check(UpNext.updateEpisodeWatchMarks(context,owner,"main",range,true),"range can be marked in one update");
+   check(range.stream().allMatch(v->UpNext.episodeWatched(context,owner,v)),"both episode marks are stored");
+   check(UpNext.updateEpisodeWatchMarks(context,owner,"main",range,false),"range can be undone in one update");
+   check(range.stream().noneMatch(v->UpNext.episodeWatched(context,owner,v))
+      &&UpNext.episodeWatched(context,owner,series+":1:3"),"range undo preserves a later mark");
    check(WatchProgress.record(context,owner,"series",series+":1:2","Show",20000,100000,false),"newer episode activity recorded");
    feed.pause();feed.resume();Handler.until(()->!feed.items().isEmpty()&&feed.items().get(0).continuing.videoId.equals(series+":1:2")&&!feed.items().get(0).continuing.next);
    check(feed.items().get(0).continuing.positionMs==20000,"newest real watching moves first with exact resume");
@@ -175,7 +237,72 @@ public class LocalContinueHarness {
   } finally {feed.destroy();FreeCatalog.gate.countDown();}
   System.out.println("PASS: actual feed workers, immediate resume, asynchronous next episode/artwork, dismissal and account switching");
  }
- public static void main(String[] args)throws Exception {if(args[0].equals("project"))project();else if(args[0].equals("durable"))durable();else feed();System.exit(0);}
+ static void cloudMark()throws Exception {
+  Context context=new Context();AccountState owner=NoiroAccount.owner;String series="tt1000030";
+  String first=series+":1:1",second=series+":1:2";
+  NoiroAccount.cloud=true;
+  NoiroAccount.cloudItems.put(new JSONObject().put("type","series").put("id",series).put("videoId",first)
+   .put("positionMs",20000).put("durationMs",100000).put("description","Cloud synopsis"));
+  FreeCatalog.metadata.put(series,metadata(series,episode(first,"2020-01-01"),episode(second,"2020-01-02")));
+  java.util.concurrent.atomic.AtomicInteger changes=new java.util.concurrent.atomic.AtomicInteger();
+  UpNext feed=new UpNext(context,changes::incrementAndGet);
+  try {
+   feed.resume();Handler.until(()->feed.loaded);
+   check(feed.items().get(0).continuing.videoId.equals(first),"cloud resume card is visible before mark");
+   check(UpNext.updateEpisodeWatchMarks(context,owner,"main",List.of(first),true),"cloud member saves episode on this TV");
+   feed.localWatchChanged();
+   Handler.until(()->!feed.items().isEmpty()&&feed.items().get(0).continuing.videoId.equals(second));
+   check(feed.items().get(0).continuing.next&&feed.items().get(0).continuing.positionMs==0,"next episode starts from zero");
+   check("Cloud synopsis".equals(feed.items().get(0).hero.optString("description")),
+    "changing only the episode pointer preserves the original show's hero description");
+   WatchProgress.flush(owner);
+   check(NoiroAccount.reads.get()==1&&NoiroAccount.writes.get()==0&&WatchProgress.local(owner).length()==0,
+    "manual mark neither posts website progress nor overwrites playback history");
+   int beforeRefresh=changes.get();
+   feed.pause();feed.resume();Handler.until(()->changes.get()>beforeRefresh);
+   check(feed.items().get(0).continuing.videoId.equals(second),"old cloud anchor cannot resurrect the marked episode");
+   NoiroAccount.owner=new AccountState("other","uid-B","Other","",0);
+   check(!UpNext.episodeWatched(context,NoiroAccount.owner,first),"manual mark belongs to the original account");
+   check(!UpNext.updateEpisodeWatchMarks(context,owner,"main",List.of(second),true),"stale account cannot mark the successor");
+  } finally {feed.destroy();}
+ }
+ static void membershipDuringRefresh()throws Exception {
+  String film="tt1000040";
+  NoiroAccount.cloudItems.put(new JSONObject().put("type","movie").put("id",film).put("videoId",film)
+   .put("positionMs",20000).put("durationMs",100000));
+  UpNext feed=new UpNext(new Context(),()->{});
+  try {
+   feed.resume();
+   NoiroAccount.cloud=true;
+   feed.resume();
+   Handler.until(()->feed.loaded);
+   check(NoiroAccount.reads.get()==1&&feed.items().get(0).continuing.id.equals(film),
+    "membership arriving during local load immediately requests cloud progress");
+  } finally {feed.destroy();}
+ }
+ static void cloudFallbackKeepsMetadata()throws Exception {
+  Context context=new Context();AccountState owner=NoiroAccount.owner;String film="tt1000041";
+  check(WatchProgress.record(context,owner,"movie",film,"Film",35000,100000,false),"newer local checkpoint saved");
+  NoiroAccount.cloudItems.put(new JSONObject().put("type","movie").put("id",film).put("videoId",film)
+   .put("positionMs",15000).put("durationMs",100000).put("description","Cloud synopsis")
+   .put("lastWatched","2020-01-01T00:00:00Z"));
+  NoiroAccount.cloudSources.put(new JSONObject().put("status","unavailable"));
+  NoiroAccount.cloud=true;
+  UpNext feed=new UpNext(context,()->{});
+  try {
+   feed.resume();Handler.until(()->feed.loaded);
+   check(feed.items().size()==1,"one item for the shared cloud and local title");
+   Recs.Pick pick=feed.items().get(0);
+   check(pick.continuing.positionMs==35000,"newer local checkpoint wins during a partial cloud outage");
+   check("Cloud synopsis".equals(pick.hero.optString("description")),"replacing progress preserves the cloud synopsis");
+  } finally {feed.destroy();}
+ }
+ public static void main(String[] args)throws Exception {
+  if(args[0].equals("project"))project();else if(args[0].equals("durable"))durable();
+  else if(args[0].equals("cloud-mark"))cloudMark();else if(args[0].equals("membership"))membershipDuringRefresh();
+  else if(args[0].equals("cloud-fallback-metadata"))cloudFallbackKeepsMetadata();
+  else feed();System.exit(0);
+ }
 }
 '''
 
@@ -192,7 +319,7 @@ class LocalContinueTests(unittest.TestCase):
             path.write_text(content)
             generated.append(path)
         cls.java = Path(os.environ["JAVA_HOME"]) / "bin"
-        files = ["WatchProgress.java", "UpNext.java", "LocalContinue.java", "PlayerEpisodes.java",
+        files = ["WatchProgress.java", "UpNext.java", "StudioContinue.java", "LocalContinue.java", "PlayerEpisodes.java",
                  "PlayerSessionPolicy.java", "UpNextPolicy.java", "UpNextLocalPolicy.java", "AccountState.java"]
         subprocess.run([str(cls.java / "javac"), "-d", str(directory),
                         *map(str, [SOURCE / name for name in files] + generated)], check=True)
@@ -214,6 +341,15 @@ class LocalContinueTests(unittest.TestCase):
     def test_real_free_feed_and_account_switch(self):
         self.run_case("feed")
 
+    def test_cloud_member_marks_one_episode_without_uploading_progress(self):
+        self.run_case("cloud-mark")
+
+    def test_membership_during_local_refresh_requests_cloud_progress_immediately(self):
+        self.run_case("membership")
+
+    def test_newer_local_checkpoint_keeps_cloud_hero_metadata(self):
+        self.run_case("cloud-fallback-metadata")
+
     def test_real_free_metadata_boundary_preserves_aired_episode_rules(self):
         fixtures = dict(FIXTURES)
         # Only replace the transport-facing catalog double; all metadata sanitization,
@@ -221,9 +357,8 @@ class LocalContinueTests(unittest.TestCase):
         deps = fixtures["tv/noiro/launcher/LocalDependencies.java"]
         start, end = deps.index("class FreeCatalog {"), deps.index("class AccountHttp {")
         fixtures["tv/noiro/launcher/LocalDependencies.java"] = deps[:start] + deps[end:]
-        fixtures["tv/noiro/launcher/StudioHome.java"] = r'''package tv.noiro.launcher;
-import org.json.*;import java.util.*;
-class StudioHome {
+        studio = fixtures["tv/noiro/launcher/StudioHome.java"].rstrip()
+        fixtures["tv/noiro/launcher/StudioHome.java"] = studio[:-1] + r'''
  static class Row {String catalogId;List<Card> cards=new ArrayList<>();Row(String name){}}
  static class Card {final String id,type;final JSONObject metadata;Card(String id,String name,String type,String image,String background,String logo,String detail,String summary,boolean landscape,boolean portrait,JSONObject entry,JSONObject metadata){this.id=id;this.type=type;this.metadata=metadata;}String key(){return type+":"+id;}}
 }
@@ -273,7 +408,7 @@ public class CinemetaBoundaryHarness {
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(content)
                 generated.append(path)
-            names = ["WatchProgress.java", "UpNext.java", "LocalContinue.java", "PlayerEpisodes.java",
+            names = ["WatchProgress.java", "UpNext.java", "StudioContinue.java", "LocalContinue.java", "PlayerEpisodes.java",
                      "PlayerSessionPolicy.java", "UpNextPolicy.java", "UpNextLocalPolicy.java", "AccountState.java", "FreeCatalog.java"]
             subprocess.run([str(self.java / "javac"), "-d", tmp,
                             *map(str, [SOURCE / name for name in names] + generated)], check=True)

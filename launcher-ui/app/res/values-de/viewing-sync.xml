@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="viewing_sync_title">Wiedergabefortschritt synchronisieren</string>
+    <string name="viewing_sync_stremio_disconnected">Bei Stremio abgemeldet</string>
+    <string name="viewing_sync_stremio_connected">Stremio verbunden</string>
+    <string name="viewing_sync_connect_status">Stremio verbinden, um den Fortschritt zu speichern</string>
+    <string name="viewing_sync_connect_info">Verbinde dein Konto per Stremio-QR-Code, um „Weiterschauen“ auf diesem Fernseher zu nutzen.</string>
+    <string name="viewing_sync_local_status">Fortschritt auf diesem Fernseher</string>
+    <string name="viewing_sync_local_info">Der Fortschritt bleibt mit diesem Stremio-Konto auf diesem Fernseher. Verknüpfe dasselbe Stremio-Konto mit Noiro Supporter, um ihn geräteübergreifend zu synchronisieren.</string>
+    <string name="viewing_sync_cloud_status">Hauptprofil · Noiro-Cloud verbunden</string>
+    <string name="viewing_sync_cloud_info">„Jetzt synchronisieren“ sendet einen Teil der ausstehenden Änderungen und aktualisiert „Weiterschauen“ für dein Hauptprofil. Rein lokal aufgezeichneter Fortschritt bleibt auf diesem Fernseher.</string>
+    <string name="viewing_sync_now">Jetzt synchronisieren</string>
+    <string name="viewing_sync_working">Synchronisierung läuft…</string>
+    <string name="viewing_sync_success">Hauptprofil aktualisiert.</string>
+    <string name="viewing_sync_partial">Hauptprofil aktualisiert. Details stehen unten.</string>
+    <string name="viewing_sync_unavailable">Synchronisierung mit der Noiro-Cloud fehlgeschlagen. Dein gespeicherter Fortschritt ist weiterhin auf diesem Fernseher verfügbar.</string>
+    <string name="viewing_sync_stremio_connect">Stremio per QR-Code verbinden</string>
+    <string name="viewing_sync_stremio_manage">Stremio-Konto verwalten</string>
+    <string name="viewing_sync_manage_cloud">Noiro-Cloud verwalten</string>
+    <string name="viewing_sync_check">Synchronisierung prüfen</string>
+    <string name="viewing_sync_checking">Wird geprüft…</string>
+    <string name="viewing_sync_checked">Hauptprofil geprüft. Es wurden keine Wiedergabeupdates gesendet.</string>
+    <string name="viewing_sync_check_unavailable">Noiro-Cloud konnte nicht geprüft werden.</string>
+    <string name="viewing_sync_source_available">Verfügbar</string>
+    <string name="viewing_sync_source_not_connected">Nicht verbunden</string>
+    <string name="viewing_sync_source_disabled">Deaktiviert</string>
+    <string name="viewing_sync_source_reconnect">Erneut verbinden</string>
+    <string name="viewing_sync_source_unavailable">Nicht verfügbar</string>
+    <string name="viewing_sync_source_unknown">Status unbekannt</string>
+    <string name="viewing_sync_pending_count">Ausstehende Updates auf diesem Fernseher: %1$d</string>
+    <string name="viewing_sync_upload_unconfirmed">Upload-Bestätigung nicht verfügbar.</string>
+</resources>

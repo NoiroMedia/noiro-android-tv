@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wetrakr_title">WeTrakr</string>
+    <string name="wetrakr_connected">WeTrakr bu TV’de bağlı</string>
+    <string name="wetrakr_disconnected">WeTrakr bağlı değil</string>
+    <string name="wetrakr_help">WeTrakr uygulamanızı %1$s adresinden oluşturun veya yönetin ve İstemci Kimliğini girin.</string>
+    <string name="wetrakr_client_id">İstemci Kimliği</string>
+    <string name="wetrakr_connect">WeTrakr’ı bağla</string>
+    <string name="wetrakr_retry">Eşitlemeyi yeniden dene</string>
+    <string name="wetrakr_disconnect">WeTrakr bağlantısını kes</string>
+    <string name="wetrakr_done">Bitti</string>
+    <string name="wetrakr_pending">Bekleyen eşitleme (%1$d)</string>
+    <string name="wetrakr_client_required">İstemci Kimliğinizi girin.</string>
+    <string name="wetrakr_requesting">Eşleştirme kodu isteniyor…</string>
+    <string name="wetrakr_storage_failed">Bu TV’deki bağlantı güncellenemedi. Tekrar deneyin.</string>
+    <string name="wetrakr_unavailable">WeTrakr’a ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.</string>
+    <string name="wetrakr_qr">WeTrakr etkinleştirme QR kodu</string>
+    <string name="wetrakr_pair_help">QR kodunu taratın veya bu adresi başka bir cihazda açın. Kodu girip bağlantıyı onaylayın.</string>
+    <string name="wetrakr_code">Etkinleştirme kodu %1$s</string>
+    <string name="wetrakr_waiting">Onay bekleniyor…</string>
+    <string name="wetrakr_disconnect_help">WeTrakr’ın bu TV ile bağlantısı kesilsin mi?</string>
+    <string name="wetrakr_declined">Bağlantı isteği reddedildi. Bağlanmak için işlemi yeniden başlatın.</string>
+    <string name="wetrakr_expired">Eşleştirme kodunun süresi doldu. Yeni bir kod isteyin.</string>
+    <string name="wetrakr_invalid_client">WeTrakr bu İstemci Kimliğini tanımadı. Uygulama ayarlarınızı kontrol edip tekrar deneyin.</string>
+</resources>

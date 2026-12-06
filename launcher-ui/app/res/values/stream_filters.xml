@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stream_filter_title">Source filters</string>
+    <string name="stream_filter_resolution">Minimum resolution</string>
+    <string name="stream_filter_any">Any resolution</string>
+    <string name="stream_filter_720">720p or higher</string>
+    <string name="stream_filter_1080">1080p or higher</string>
+    <string name="stream_filter_4k">4K or higher</string>
+    <string name="stream_filter_include">Include keywords</string>
+    <string name="stream_filter_exclude">Exclude keywords</string>
+    <string name="stream_filter_include_help">Show a source if its label contains any included keyword. Separate keywords with commas.</string>
+    <string name="stream_filter_exclude_help">Hide a source if its label contains any excluded keyword. Separate keywords with commas.</string>
+    <string name="stream_filter_enabled">On</string>
+    <string name="stream_filter_disabled">Off</string>
+    <string name="stream_filter_clear">Clear filters</string>
+    <string name="stream_filter_save">Apply</string>
+    <string name="stream_filter_loading">Filtering sources…</string>
+    <string name="stream_filter_no_results">No sources match these filters. Clear them to show all sources.</string>
+    <string name="stream_filter_presets">Saved presets</string>
+    <string name="stream_filter_preset_new">Save current filters</string>
+    <string name="stream_filter_preset_name">Preset name</string>
+    <string name="stream_filter_preset_update">Replace with current filters</string>
+    <string name="stream_filter_preset_delete">Delete preset</string>
+    <string name="stream_filter_preset_confirm_delete">Delete this saved preset?</string>
+    <string name="stream_filter_preset_invalid_name">Enter a preset name.</string>
+    <string name="stream_filter_preset_duplicate">This preset name is already in use.</string>
+    <string name="stream_filter_preset_limit">You can save up to 8 presets.</string>
+    <string name="stream_filter_preset_saved">Preset saved.</string>
+</resources>

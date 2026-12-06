@@ -1,5 +1,6 @@
 package tv.noiro.launcher;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -7,22 +8,45 @@ import java.util.List;
 /** The actual app settings navigation; unrelated launcher controls never enter this model. */
 final class AppSettingsModel {
     enum Page { MAIN, APPEARANCE }
-    enum Row { APPEARANCE, SERVICES, PLEX, ACCOUNT, WHERE_TO_WATCH, TV_SETTINGS, LICENSES, UPDATES,
-        LANGUAGE, PLAYER_APPEARANCE }
+    enum Row { APPEARANCE, CONFIGURE_HOME, SERVICES, NOIRO_ACCOUNT, ACCOUNT, PROFILES, VIEWING_SYNC, PLEX, PLEX_ROWS,
+        WHERE_TO_WATCH, TV_SETTINGS, PLAY_SUPPORTER, PRIVACY, LICENSES, UPDATES,
+        LANGUAGE, PLAYER_APPEARANCE, APP_THEME, EMBEDDED_TRANSLATION }
 
     private static final List<Row> MAIN = Collections.unmodifiableList(Arrays.asList(
-            Row.APPEARANCE, Row.SERVICES, Row.PLEX, Row.ACCOUNT, Row.WHERE_TO_WATCH,
-            Row.TV_SETTINGS, Row.LICENSES, Row.UPDATES));
+            Row.APPEARANCE, Row.SERVICES, Row.NOIRO_ACCOUNT, Row.ACCOUNT, Row.WHERE_TO_WATCH,
+            Row.TV_SETTINGS, Row.LICENSES, Row.UPDATES, Row.EMBEDDED_TRANSLATION));
     private static final List<Row> APPEARANCE = Collections.unmodifiableList(Arrays.asList(
             Row.LANGUAGE, Row.PLAYER_APPEARANCE));
+    private static final List<Row> APP_FIRST_APPEARANCE = Collections.unmodifiableList(Arrays.asList(
+            Row.LANGUAGE, Row.PLAYER_APPEARANCE, Row.APP_THEME));
+    private static final List<Row> APP_FIRST = Collections.unmodifiableList(Arrays.asList(
+            Row.ACCOUNT, Row.PLEX, Row.PROFILES, Row.CONFIGURE_HOME, Row.VIEWING_SYNC, Row.PLEX_ROWS, Row.APPEARANCE,
+            Row.SERVICES, Row.WHERE_TO_WATCH, Row.TV_SETTINGS, Row.LICENSES, Row.EMBEDDED_TRANSLATION));
+    private final List<Row> main, appearance;
     private Page page = Page.MAIN;
     private int focus;
 
+    AppSettingsModel() { this(false); }
+
+    AppSettingsModel(boolean appFirst) { this(appFirst, false); }
+
+    AppSettingsModel(boolean appFirst, boolean playDistribution) {
+        List<Row> rows = appFirst ? APP_FIRST : MAIN;
+        if (playDistribution) {
+            rows = new ArrayList<>(rows);
+            rows.add(rows.indexOf(Row.LICENSES), Row.PLAY_SUPPORTER);
+            rows.add(rows.indexOf(Row.LICENSES), Row.PRIVACY);
+            rows = Collections.unmodifiableList(rows);
+        }
+        main = rows;
+        appearance = appFirst ? APP_FIRST_APPEARANCE : APPEARANCE;
+    }
+
     Page page() { return page; }
-    List<Row> rows() { return page == Page.MAIN ? MAIN : APPEARANCE; }
+    List<Row> rows() { return page == Page.MAIN ? main : appearance; }
     int focus() { return focus; }
     Row selected() { return rows().get(focus); }
-    static int maximumRows() { return Math.max(MAIN.size(), APPEARANCE.size()); }
+    static int maximumRows() { return Math.max(APP_FIRST.size(), MAIN.size()) + 2; }
 
     void focus(int row) {
         focus = Math.max(0, Math.min(rows().size() - 1, row));
@@ -40,7 +64,7 @@ final class AppSettingsModel {
     boolean back() {
         if (page == Page.MAIN) return false;
         page = Page.MAIN;
-        focus = MAIN.indexOf(Row.APPEARANCE);
+        focus = main.indexOf(Row.APPEARANCE);
         return true;
     }
 

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stream_filter_title">Kaynak filtreleri</string>
+    <string name="stream_filter_resolution">En düşük çözünürlük</string>
+    <string name="stream_filter_any">Tüm çözünürlükler</string>
+    <string name="stream_filter_720">720p veya üzeri</string>
+    <string name="stream_filter_1080">1080p veya üzeri</string>
+    <string name="stream_filter_4k">4K veya üzeri</string>
+    <string name="stream_filter_include">Anahtar kelimeleri dahil et</string>
+    <string name="stream_filter_exclude">Anahtar kelimeleri hariç tut</string>
+    <string name="stream_filter_include_help">Etiketinde dahil edilen kelimelerden biri bulunan kaynakları gösterir. Kelimeleri virgülle ayırın.</string>
+    <string name="stream_filter_exclude_help">Etiketinde hariç tutulan kelimelerden biri bulunan kaynakları gizler. Kelimeleri virgülle ayırın.</string>
+    <string name="stream_filter_enabled">Açık</string>
+    <string name="stream_filter_disabled">Kapalı</string>
+    <string name="stream_filter_clear">Filtreleri temizle</string>
+    <string name="stream_filter_save">Uygula</string>
+    <string name="stream_filter_loading">Kaynaklar filtreleniyor…</string>
+    <string name="stream_filter_no_results">Bu filtrelerle eşleşen kaynak yok. Tüm kaynakları göstermek için filtreleri temizleyin.</string>
+    <string name="stream_filter_presets">Kayıtlı filtreler</string>
+    <string name="stream_filter_preset_new">Mevcut filtreleri kaydet</string>
+    <string name="stream_filter_preset_name">Filtre adı</string>
+    <string name="stream_filter_preset_update">Mevcut filtrelerle değiştir</string>
+    <string name="stream_filter_preset_delete">Kayıtlı filtreyi sil</string>
+    <string name="stream_filter_preset_confirm_delete">Bu kayıtlı filtre silinsin mi?</string>
+    <string name="stream_filter_preset_invalid_name">Filtre için bir ad girin.</string>
+    <string name="stream_filter_preset_duplicate">Bu filtre adı zaten kullanılıyor.</string>
+    <string name="stream_filter_preset_limit">En fazla 8 filtre kaydedebilirsiniz.</string>
+    <string name="stream_filter_preset_saved">Filtre kaydedildi.</string>
+</resources>

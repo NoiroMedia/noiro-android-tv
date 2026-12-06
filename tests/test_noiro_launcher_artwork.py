@@ -43,3 +43,57 @@ public class ArtworkHarness {
 }''')
             subprocess.run([str(java/'javac'),'-d',tmp,str(ROOT/'launcher-ui/app/src/tv/noiro/launcher/ArtworkPolicy.java'),str(harness)],check=True)
             subprocess.run([str(java/'java'),'-cp',tmp,'tv.noiro.launcher.ArtworkHarness'],check=True)
+
+    def test_catalog_card_sizes_and_selected_service_artwork(self):
+        java = Path(os.environ['JAVA_HOME']) / 'bin'
+        source = (ROOT / 'launcher-ui/app/src/tv/noiro/launcher/KodiHomeView.java').read_text()
+        dimensions = source[source.index('    private int cardWidth('):source.index('    private static boolean portraitFallback(')]
+        artwork = source[source.index('    private static String streamingProvider('):source.index('    private static String streamingArtworkKey(')]
+        with tempfile.TemporaryDirectory() as tmp:
+            harness = Path(tmp) / 'ServiceArtworkHarness.java'
+            harness.write_text('''
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+public class ServiceArtworkHarness {
+    static final int CARD_WIDTH=378, CARD_HEIGHT=213, POSTER_WIDTH=198, POSTER_HEIGHT=297;
+    boolean posters;
+    final Map<String,String> plexWideArtwork=new HashMap<>();
+    static class StudioHome {
+        static String serviceName(String s) { return s.toLowerCase(java.util.Locale.ROOT); }
+        static class Card {
+            final String type, name, image, background, logo;
+            Card(String type, String name, String image, String background, String logo) {
+                this.type=type; this.name=name; this.image=image; this.background=background; this.logo=logo;
+            }
+            boolean title() { return type.equals("movie") || type.equals("series"); }
+        }
+    }
+''' + dimensions + artwork + '''
+    static void check(boolean ok) { if (!ok) throw new AssertionError(); }
+    public static void main(String[] args) {
+        ServiceArtworkHarness home=new ServiceArtworkHarness();
+        StudioHome.Card service=new StudioHome.Card("service", "Provider", "square", "banner", "logo");
+        StudioHome.Card missingLogo=new StudioHome.Card("service", "Other provider", "", "banner", "logo");
+        StudioHome.Card season=new StudioHome.Card("season", "Season 1", "poster", "backdrop", "");
+        StudioHome.Card movie=new StudioHome.Card("movie", "Title", "poster", "backdrop", "");
+        StudioHome.Card episode=new StudioHome.Card("episode", "Episode 1", "still", "backdrop", "");
+        for (boolean posterMode : new boolean[]{false, true}) {
+            home.posters=posterMode;
+            check(home.cardWidth(service)==CARD_WIDTH && home.cardHeight(service)==CARD_HEIGHT);
+            check(home.cardWidth(season)==POSTER_WIDTH && home.cardHeight(season)==POSTER_HEIGHT);
+            check(home.catalogRowHeight(List.of(season))==POSTER_HEIGHT);
+        }
+        check(home.cardWidth(season)==home.cardWidth(movie) && home.cardHeight(season)==home.cardHeight(movie));
+        home.posters=false;
+        check(home.cardWidth(movie)==CARD_WIDTH && home.cardHeight(movie)==CARD_HEIGHT);
+        check(home.cardWidth(episode)==CARD_WIDTH && home.cardHeight(episode)==CARD_HEIGHT);
+        check(home.catalogRowHeight(List.of(episode))==CARD_HEIGHT);
+        check(home.streamingArtworkSource(service).equals("square"));
+        check(home.streamingArtworkSource(missingLogo).equals("banner"));
+        home.plexWideArtwork.put("provider", "wide");
+        check(home.streamingArtworkSource(service).equals("wide"));
+    }
+}''')
+            subprocess.run([str(java / 'javac'), '-d', tmp, str(harness)], check=True)
+            subprocess.run([str(java / 'java'), '-cp', tmp, 'ServiceArtworkHarness'], check=True)

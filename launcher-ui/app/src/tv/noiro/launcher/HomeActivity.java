@@ -11,12 +11,15 @@ public class HomeActivity extends Activity {
     private AppsDialog apps;
     private int prefsVersion = Prefs.version;
     private String homeLanguage;
+    private NoiroTheme homeTheme;
     private boolean resumed;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (KidsMode.redirectHome(this)) return;
         Ui.init(this);
         homeLanguage = Ui.language;
+        homeTheme = Prefs.noiroTheme();
         if (requireSignIn()) return;
         catalogHome = new KodiHomeView(this, this::showApps);
         setContentView(catalogHome);
@@ -25,19 +28,20 @@ public class HomeActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        if (isFinishing() || requireSignIn()) return;
+        if (isFinishing() || KidsMode.redirectHome(this) || requireSignIn()) return;
         resumed = true;
         TvConfig.apply(this);
         if (prefsVersion != Prefs.version) {
             prefsVersion = Prefs.version;
             if (!AppIdentity.standalone(this)) HomeData.get(this).settingsChanged();
             Ui.applyLanguage();
-            if (!homeLanguage.equals(Ui.language)) {
+            if (!homeLanguage.equals(Ui.language) || homeTheme != Prefs.noiroTheme()) {
                 recreate();
                 return;
             }
         }
         if (catalogHome != null) catalogHome.resume();
+        if (AppIdentity.standalone(this)) WeTrakrSync.resume(this);
         openFrom(getIntent());
         LauncherUpdates.automatic(this);
         if (AppIdentity.standalone(this)) {
@@ -55,7 +59,7 @@ public class HomeActivity extends Activity {
     }
 
     void membershipChecked() {
-        if (resumed && !isFinishing() && !isDestroyed() && catalogHome != null) catalogHome.resume();
+        if (resumed && !isFinishing() && !isDestroyed() && !KidsMode.active(this) && catalogHome != null) catalogHome.resume();
     }
 
     private boolean requireSignIn() {
@@ -86,9 +90,12 @@ public class HomeActivity extends Activity {
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        if (requireSignIn()) return;
+        if (KidsMode.redirectHome(this) || requireSignIn()) return;
         if (apps != null) apps.dismiss();
-        if (catalogHome != null && !"watchlist".equals(intent.getStringExtra("open"))) catalogHome.returnHome();
+        if (catalogHome != null && !"watchlist".equals(intent.getStringExtra("open"))) {
+            if (AppIdentity.standalone(this) && Intent.ACTION_MAIN.equals(intent.getAction())) catalogHome.reopenHome();
+            else catalogHome.returnHome();
+        }
     }
 
     /** `--es open explore|watchlist`: Explore from the computer (adb), as the remote's buttons open it. */

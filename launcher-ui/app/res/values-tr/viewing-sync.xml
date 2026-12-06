@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="viewing_sync_title">İzleme eşitleme</string>
+    <string name="viewing_sync_stremio_disconnected">Stremio oturumu kapalı</string>
+    <string name="viewing_sync_stremio_connected">Stremio bağlı</string>
+    <string name="viewing_sync_connect_status">İlerlemeyi kaydetmek için Stremio hesabınızı bağlayın</string>
+    <string name="viewing_sync_connect_info">Bu TV’de İzlemeye Devam Et özelliğini kullanmak için Stremio QR koduyla hesabınızı bağlayın.</string>
+    <string name="viewing_sync_local_status">Bu TV’deki ilerleme</string>
+    <string name="viewing_sync_local_info">İlerlemeniz bu Stremio hesabıyla bu TV’de kalır. Cihazlar arasında eşitlemek için aynı Stremio hesabını Noiro Supporter üyeliğinize bağlayın.</string>
+    <string name="viewing_sync_cloud_status">Ana profil · Noiro bulutu bağlı</string>
+    <string name="viewing_sync_cloud_info">Şimdi eşitle, sıradaki güncellemelerin bir bölümünü gönderir ve Ana profilinizdeki İzlemeye Devam Et bölümünü yeniler. Yerel modda kaydedilen ilerleme bu TV’de kalır.</string>
+    <string name="viewing_sync_now">Şimdi eşitle</string>
+    <string name="viewing_sync_working">Eşitleniyor…</string>
+    <string name="viewing_sync_success">Ana profil yenilendi.</string>
+    <string name="viewing_sync_partial">Ana profil yenilendi. Aşağıdaki durumu inceleyin.</string>
+    <string name="viewing_sync_unavailable">Noiro bulutuyla eşitleme yapılamadı. Kaydedilen izleme ilerlemeniz bu TV’de kullanılabilir.</string>
+    <string name="viewing_sync_stremio_connect">Stremio hesabını QR koduyla bağla</string>
+    <string name="viewing_sync_stremio_manage">Stremio hesabını yönet</string>
+    <string name="viewing_sync_manage_cloud">Noiro bulutunu yönet</string>
+    <string name="viewing_sync_check">Eşitleme durumunu kontrol et</string>
+    <string name="viewing_sync_checking">Kontrol ediliyor…</string>
+    <string name="viewing_sync_checked">Ana profil kontrol edildi. Oynatma güncellemeleri gönderilmedi.</string>
+    <string name="viewing_sync_check_unavailable">Noiro bulutu kontrol edilemedi.</string>
+    <string name="viewing_sync_source_available">Kullanılabilir</string>
+    <string name="viewing_sync_source_not_connected">Bağlı değil</string>
+    <string name="viewing_sync_source_disabled">Devre dışı</string>
+    <string name="viewing_sync_source_reconnect">Yeniden bağlanın</string>
+    <string name="viewing_sync_source_unavailable">Kullanılamıyor</string>
+    <string name="viewing_sync_source_unknown">Durum bilinmiyor</string>
+    <string name="viewing_sync_pending_count">Bu TV’de sıradaki güncellemeler: %1$d</string>
+    <string name="viewing_sync_upload_unconfirmed">Gönderim onayı alınamadı.</string>
+</resources>

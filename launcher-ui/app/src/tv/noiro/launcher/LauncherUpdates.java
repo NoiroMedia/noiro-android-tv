@@ -34,7 +34,7 @@ final class LauncherUpdates {
     interface Listener { void changed(); }
     private static WeakReference<Listener> listener = new WeakReference<>(null);
     static void listen(Listener next) { listener = new WeakReference<>(next); }
-    static boolean available(Context c) { return AppIdentity.standalone(c); }
+    static boolean available(Context c) { return !BuildConfig.PLAY_DISTRIBUTION && "tv.noiro.androidtv".equals(c.getPackageName()) && !KidsMode.active(c); }
     static boolean enabled(Context c) { return available(c) && c.getSharedPreferences("updates",0).getBoolean("automatic",true); }
     static void enabled(Context c, boolean on) { if (available(c)) c.getSharedPreferences("updates",0).edit().putBoolean("automatic",on).apply(); }
     static File apk(Context c) { return new File(c.getCacheDir(),"launcher-update.apk"); }

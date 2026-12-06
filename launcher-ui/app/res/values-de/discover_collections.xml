@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="discover_world">Kataloge weltweit</string>
+    <string name="discover_world_help">Entdecke Filme und Serien nach Originalsprache oder Herkunftsland.</string>
+    <string name="discover_world_language">Originalsprache</string>
+    <string name="discover_world_country">Herkunftsland</string>
+    <string name="discover_genres">Genres durchsuchen</string>
+    <string name="discover_genre_popular">Beliebt</string>
+    <string name="discover_genre_action">Action</string>
+    <string name="discover_genre_animation">Animation</string>
+    <string name="discover_genre_comedy">Komödie</string>
+    <string name="discover_genre_crime">Krimi</string>
+    <string name="discover_genre_documentary">Dokumentation</string>
+    <string name="discover_genre_drama">Drama</string>
+    <string name="discover_genre_family">Familie</string>
+</resources>

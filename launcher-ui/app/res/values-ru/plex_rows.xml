@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plex_rows_title">Ряды Plex</string>
+    <string name="plex_rows_help">Выберите подключённые ряды Plex для главного экрана этого телевизора.</string>
+    <string name="plex_rows_loading">Загрузка рядов Plex…</string>
+    <string name="plex_rows_sign_in">Подключите Stremio в настройках, чтобы выбрать ряды Plex.</string>
+    <string name="plex_rows_cloud_required">Для рядов Plex требуется активное подключение к облаку Noiro.</string>
+    <string name="plex_rows_main_required">Перейдите в основной профиль, чтобы выбрать ряды Plex.</string>
+    <string name="plex_rows_unlinked">Подключите Plex к аккаунту Noiro, чтобы увидеть здесь ряды.</string>
+    <string name="plex_rows_empty">Для этого главного экрана нет доступных подключённых рядов Plex.</string>
+    <string name="plex_rows_unavailable">Не удалось загрузить ряды Plex. Проверьте подключение и повторите попытку.</string>
+    <string name="plex_rows_retry">Повторить</string>
+    <string name="plex_rows_back">Назад</string>
+</resources>

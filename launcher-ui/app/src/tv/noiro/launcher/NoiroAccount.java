@@ -6,7 +6,7 @@ import org.json.JSONObject;
 
 /** UID-scoped encrypted device account. No client-selected Noiro user IDs. */
 final class NoiroAccount {
-    static final String APP_VERSION = "1.8.41";
+    static final String APP_VERSION = "1.8.71";
     private static SupporterLease lease = SupporterLease.empty();
     private static AccountState leaseOwner = AccountState.EMPTY;
     private static long lastAccessAttempt;
@@ -14,6 +14,9 @@ final class NoiroAccount {
     private static String deviceAccess = "";
     private static AccountState accessOwner = AccountState.EMPTY;
     private static long accessUntil;
+    private static String studioAccess = "";
+    private static AccountState studioOwner = AccountState.EMPTY;
+    private static long studioUntil;
     private static volatile AccountState state = AccountState.EMPTY;
     private static SessionVault vault;
     private static Context app;
@@ -53,7 +56,7 @@ final class NoiroAccount {
         String oldUid = state.uid;
         vault.save(account); state = account; lease = SupporterLease.empty(); leaseOwner = AccountState.EMPTY;
         discovery = new SupporterDiscovery(); supporterCheck = null;
-        deviceAccess = ""; accessOwner = AccountState.EMPTY; accessUntil = 0; Recs.clearRatingsCache();
+        clearDeviceAccess(); Recs.clearRatingsCache();
         if (!oldUid.equals(account.uid)) { WatchProgress.clear(); Tmdb.credentialsChanged(app); }
         Prefs.version++;
     }
@@ -61,7 +64,7 @@ final class NoiroAccount {
         WatchProgress.clear();
         vault.clear(); state = AccountState.EMPTY; lease = SupporterLease.empty(); leaseOwner = AccountState.EMPTY;
         discovery = new SupporterDiscovery(); supporterCheck = null;
-        deviceAccess = ""; accessOwner = AccountState.EMPTY; accessUntil = 0; Recs.clearRatingsCache();
+        clearDeviceAccess(); Recs.clearRatingsCache();
         Tmdb.credentialsChanged(app); Prefs.version++;
     }
     private static synchronized void loseCloud(AccountState expected, boolean loseSession) throws Exception {
@@ -71,7 +74,7 @@ final class NoiroAccount {
         AccountState next = loseSession ? AccountState.EMPTY : new AccountState(expected.authKey, expected.uid, expected.label, "", 0);
         // Revoke memory access even if encrypted storage is temporarily unwritable.
         state = next; lease = SupporterLease.empty(); leaseOwner = AccountState.EMPTY;
-        deviceAccess = ""; accessOwner = AccountState.EMPTY; accessUntil = 0; Recs.clearRatingsCache();
+        clearDeviceAccess(); Recs.clearRatingsCache();
         Tmdb.credentialsChanged(app); Prefs.version++;
         if (loseSession) { WatchProgress.clear(); vault.clear(); } else vault.save(next);
     }
@@ -267,8 +270,11 @@ final class NoiroAccount {
         synchronized (NoiroAccount.class) {
             if (accessOwner.owns(expected.authKey, expected.uid) && System.currentTimeMillis() < accessUntil) return deviceAccess;
         }
+        boolean tv = app != null && AppIdentity.appFirst(app);
         JSONObject session = AccountHttp.call("https://noiro.tv/api/stremio-for-kodi/v1/session",
-                new JSONObject().put("authKey", expected.authKey).put("app", "noirotv-launcher").put("appVersion", APP_VERSION), "");
+                new JSONObject().put("authKey", expected.authKey)
+                        .put("app", tv ? "noiro-android-tv" : "noirotv-launcher")
+                        .put("appVersion", tv ? AppIdentity.versionName(app) : APP_VERSION), "");
         cacheDeviceAccess(expected, session);
         String token = session.optString("accessToken");
         if (token.isEmpty()) throw new AccountHttp.Failure("service_unavailable");
@@ -308,7 +314,13 @@ final class NoiroAccount {
         return token;
     }
     private static JSONObject cloudCall(String url, JSONObject body, AccountState expected, int timeout) throws Exception {
+        return cloudCall(url, body, expected, timeout, () -> true);
+    }
+    private static JSONObject cloudCall(String url, JSONObject body, AccountState expected, int timeout,
+                                        java.util.function.BooleanSupplier permitted) throws Exception {
+        if (!permitted.getAsBoolean()) throw new InterruptedException();
         String token = featureToken(expected);
+        if (!permitted.getAsBoolean()) throw new InterruptedException();
         final JSONObject response;
         try { response = AccountHttp.call(url, body, token, timeout); }
         catch (AccountHttp.Failure failure) { cloudFailure(expected, failure); throw failure; }
@@ -322,18 +334,55 @@ final class NoiroAccount {
         accessUntil=Math.min(System.currentTimeMillis()+10*60_000L,session.optLong("expiresAt",0)*1000L-30_000L);
     }
     static String updateToken() throws Exception { return updateToken(state); }
+
+    private static void clearDeviceAccess() {
+        deviceAccess = studioAccess = "";
+        accessOwner = studioOwner = AccountState.EMPTY;
+        accessUntil = studioUntil = 0;
+    }
+
+    static String studioEditorToken(AccountState expected, String version) throws Exception {
+        requireCloud(expected);
+        synchronized (NoiroAccount.class) {
+            if (!standalone()) throw new AccountHttp.Failure("authentication_required");
+            if (studioOwner.owns(expected.authKey, expected.uid) && System.currentTimeMillis() < studioUntil)
+                return studioAccess;
+        }
+        JSONObject session = AccountHttp.call("https://noiro.tv/api/stremio-for-kodi/v1/session", new JSONObject()
+                .put("authKey", expected.authKey).put("app", "noiro-android-tv").put("appVersion", version), "");
+        synchronized (NoiroAccount.class) {
+            requireCloud(expected);
+            String token = session.optString("accessToken");
+            if (token.isEmpty()) throw new AccountHttp.Failure("service_unavailable");
+            studioOwner = expected;
+            studioAccess = token;
+            studioUntil = Math.min(System.currentTimeMillis() + 10 * 60_000L, session.optLong("expiresAt", 0) * 1000L - 30_000L);
+            return token;
+        }
+    }
     static String updateToken(AccountState expected) throws Exception {
         if (!state.owns(expected.authKey, expected.uid)) throw new AccountHttp.Failure("authentication_required");
         return featureToken(expected);
     }
+    static JSONObject markEpisodes(AccountState expected, JSONObject episodes) throws Exception {
+        JSONObject result = cloudCall("https://noiro.tv/api/stremio-for-kodi/v1/launcher-episode-watched", episodes, expected, 30000);
+        if (!expected.uid.equals(result.optString("stremioUid"))) throw new AccountHttp.Failure("identity_mismatch");
+        return result;
+    }
+
     static JSONObject progress(JSONObject changes, AccountState expected) throws Exception {
-        JSONObject result = cloudCall("https://noiro.tv/api/stremio-for-kodi/v1/launcher-progress", changes, expected, 30000);
+        return progress(changes, expected, () -> true);
+    }
+    static JSONObject progress(JSONObject changes, AccountState expected,
+                               java.util.function.BooleanSupplier permitted) throws Exception {
+        JSONObject result = cloudCall("https://noiro.tv/api/stremio-for-kodi/v1/launcher-progress", changes, expected, 30000, permitted);
         if (!state.owns(expected.authKey, expected.uid) || !expected.uid.equals(result.optString("stremioUid")))
             throw new AccountHttp.Failure("identity_mismatch");
         return result;
     }
-    static JSONObject subtitleRequest(String url, JSONObject payload, AccountState expected) throws Exception {
-        return cloudCall(url, payload, expected, 25000);
+    static JSONObject subtitleRequest(String url, JSONObject payload, AccountState expected,
+                                      java.util.function.BooleanSupplier permitted) throws Exception {
+        return cloudCall(url, payload, expected, 25000, permitted);
     }
     static JSONObject playerState(String query,JSONObject changes,AccountState expected) throws Exception {
         JSONObject result=cloudCall("https://noiro.tv/api/stremio-for-kodi/v1/player-state"+query,changes,expected,8000);

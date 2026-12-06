@@ -26,25 +26,41 @@ final class FreeCatalog {
         @Override protected boolean removeEldestEntry(Map.Entry<String, Cached> entry) { return size() > 16; }
     };
 
+    /** These are declared as supported genres in both public Cinemeta top catalogs. */
+    enum PublicGenre {
+        POPULAR(""), ACTION("Action"), ANIMATION("Animation"), COMEDY("Comedy"),
+        CRIME("Crime"), DOCUMENTARY("Documentary"), DRAMA("Drama"), FAMILY("Family");
+
+        final String value;
+        PublicGenre(String value) { this.value = value; }
+    }
+
     private FreeCatalog() { }
 
-    static List<StudioHome.Row> rows() throws Exception { return rows(""); }
+    static List<StudioHome.Row> rows() throws Exception {
+        return rows("", PublicGenre.POPULAR);
+    }
+
+    static List<StudioHome.Row> genre(PublicGenre genre) throws Exception {
+        return rows("", genre);
+    }
 
     static List<StudioHome.Row> search(String query) throws Exception {
         String value = text(query, 180);
-        return value.isEmpty() ? rows() : rows(value);
+        return value.isEmpty() ? rows() : rows(value, PublicGenre.POPULAR);
     }
 
-    private static List<StudioHome.Row> rows(String query) throws Exception {
+    private static List<StudioHome.Row> rows(String query, PublicGenre genre) throws Exception {
+        boolean popular = query.isEmpty() && genre == PublicGenre.POPULAR;
         List<StudioHome.Row> rows = new ArrayList<>();
         Exception failure = null;
         for (String type : new String[]{"movie", "series"}) {
             try {
                 StudioHome.Row row = new StudioHome.Row(type.equals("movie")
-                        ? query.isEmpty() ? Ui.tr("Filmes populares", "Popular Movies") : Ui.tr("Filmes", "Movies")
-                        : query.isEmpty() ? Ui.tr("Séries populares", "Popular Series") : Ui.tr("Séries", "Series"));
+                        ? popular ? Ui.tr("Filmes populares", "Popular Movies") : Ui.tr("Filmes", "Movies")
+                        : popular ? Ui.tr("Séries populares", "Popular Series") : Ui.tr("Séries", "Series"));
                 row.catalogId = "free:" + type;
-                row.cards.addAll(catalog(type, query, 0));
+                row.cards.addAll(catalog(type, query, genre, 0));
                 if (!row.cards.isEmpty()) rows.add(row);
             } catch (Exception unavailable) { failure = unavailable; }
         }
@@ -53,11 +69,17 @@ final class FreeCatalog {
     }
 
     static List<StudioHome.Card> catalog(String type, String query, int skip) throws Exception {
+        return catalog(type, query, PublicGenre.POPULAR, skip);
+    }
+
+    private static List<StudioHome.Card> catalog(String type, String query, PublicGenre genre,
+                                                 int skip) throws Exception {
         type = type(type);
         if (type.isEmpty() || skip < 0 || skip > 10000) throw new IllegalArgumentException();
         String search = text(query, 180);
         String extra = search.isEmpty() ? "skip=" + skip : "search="
                 + URLEncoder.encode(search, "UTF-8").replace("+", "%20") + (skip == 0 ? "" : "&skip=" + skip);
+        if (search.isEmpty() && !genre.value.isEmpty()) extra = "genre=" + genre.value + "&" + extra;
         return parseCatalog(fetch(API + "/catalog/" + type + "/top/" + extra + ".json"), type);
     }
 
@@ -65,6 +87,29 @@ final class FreeCatalog {
         type = type(type);
         if (type.isEmpty() || !imdb(imdb)) throw new IllegalArgumentException();
         return parseMetadata(fetch(API + "/meta/" + type + "/" + imdb + ".json"), type, imdb);
+    }
+
+    static String trailerKey(String kind, String imdb) throws InterruptedException {
+        String type = type(kind);
+        if (type.isEmpty() || !imdb(imdb)) return null;
+        if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
+        try {
+            JSONObject meta = fetch(API + "/meta/" + type + "/" + imdb + ".json").optJSONObject("meta");
+            if (meta == null || !imdb.equals(meta.optString("id")) || !type.equals(meta.optString("type"))) return null;
+            JSONArray trailers = meta.optJSONArray("trailers");
+            String teaser = null;
+            for (int i = 0; trailers != null && i < Math.min(30, trailers.length()); i++) {
+                JSONObject trailer = trailers.optJSONObject(i);
+                if (trailer == null) continue;
+                String key = trailer.optString("source");
+                if (!key.matches("[A-Za-z0-9_-]{11}")) continue;
+                String label = trailer.optString("type");
+                if ("Trailer".equals(label)) return key;
+                if (teaser == null && "Teaser".equals(label)) teaser = key;
+            }
+            return teaser;
+        } catch (InterruptedException stopped) { throw stopped; }
+        catch (Exception ignored) { return null; }
     }
 
     static List<StudioHome.Card> parseCatalog(JSONObject response, String type) {

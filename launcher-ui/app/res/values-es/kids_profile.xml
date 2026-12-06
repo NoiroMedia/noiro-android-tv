@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kids_title">Noiro Kids</string>
+    <string name="kids_manage">Perfil infantil</string>
+    <string name="kids_manage_help">Noiro Kids solo muestra las películas y los episodios que apruebes en este televisor.</string>
+    <string name="kids_empty">Aún no hay títulos aprobados para este perfil.</string>
+    <string name="kids_enter">Abrir Noiro Kids</string>
+    <string name="kids_leave">Salir de Noiro Kids</string>
+    <string name="kids_leave_help">Introduce el PIN parental para volver a Noiro.</string>
+    <string name="kids_set_pin">Configurar PIN parental</string>
+    <string name="kids_change_pin">Cambiar PIN parental</string>
+    <string name="kids_pin_rule">Usa de 4 a 8 dígitos.</string>
+    <string name="kids_new_pin">Nuevo PIN</string>
+    <string name="kids_enter_pin">PIN parental</string>
+    <string name="kids_repeat_pin">Repetir nuevo PIN</string>
+    <string name="kids_confirm">Confirmar</string>
+    <string name="kids_back">Atrás</string>
+    <string name="kids_approve_help">Abre Fuentes en la película o el episodio y selecciona Opciones → Aprobar para el perfil infantil.</string>
+    <string name="kids_approve_title">Aprobar para el perfil infantil</string>
+    <string name="kids_approved">Añadido a Noiro Kids.</string>
+    <string name="kids_invalid_entry">Este título no se puede añadir a Noiro Kids.</string>
+    <string name="kids_list_full">Noiro Kids alcanzó el límite de títulos.</string>
+    <string name="kids_remove_title">Quitar de Noiro Kids</string>
+    <string name="kids_remove_profile">Eliminar perfil infantil</string>
+    <string name="kids_remove_confirm">Esto elimina el PIN y los títulos aprobados de este televisor.</string>
+    <string name="kids_invalid_pin">Introduce un PIN de 4 a 8 dígitos.</string>
+    <string name="kids_wrong_pin">PIN incorrecto.</string>
+    <string name="kids_pin_mismatch">Los nuevos PIN no coinciden.</string>
+    <string name="kids_wait">Inténtalo de nuevo en %1$d segundos.</string>
+    <string name="kids_storage_unavailable">No se pudo verificar el perfil infantil en este televisor.</string>
+    <string name="kids_loading">Buscando una fuente para este título…</string>
+    <string name="kids_requires_stremio">Un adulto debe conectar Stremio para reproducir este título.</string>
+    <string name="kids_no_sources">No hay una fuente de este título que se pueda reproducir en Noiro Kids.</string>
+    <string name="kids_source_number">Fuente %1$d</string>
+</resources>

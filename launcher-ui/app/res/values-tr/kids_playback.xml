@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kids_playback_loading">Video yükleniyor…</string>
+    <string name="kids_playback_unavailable">Bu video çocuk alanında oynatılamadı.</string>
+    <string name="kids_playback_ended">Video bitti</string>
+    <string name="kids_playback_rewind">10 saniye geri</string>
+    <string name="kids_playback_forward">10 saniye ileri</string>
+    <string name="kids_playback_play">Oynat</string>
+    <string name="kids_playback_pause">Duraklat</string>
+    <string name="kids_playback_back">Çocuk alanına dön</string>
+</resources>

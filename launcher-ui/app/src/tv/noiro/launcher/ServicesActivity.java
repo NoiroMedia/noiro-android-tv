@@ -32,6 +32,7 @@ public class ServicesActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (KidsMode.blockAdultScreen(this)) return;
         Ui.init(this);
         k = TvUi.k(this);
         FrameLayout root = new FrameLayout(this);
@@ -65,7 +66,8 @@ public class ServicesActivity extends Activity {
         Object focusTag = focused == null ? null : focused.getTag();
         list.removeAllViews();
         TextView h = TvUi.text(this, k, 56, Ui.displaySemibold, TvUi.INK);
-        h.setText(Ui.tr("Serviços", "Services"));
+        String heading = Ui.tr("Serviços", "Services");
+        h.setText(Tmdb.hasKey() ? getString(R.string.justwatch_section_title, heading) : heading);
         list.addView(h);
         TextView sub = TvUi.text(this, k, 26, Ui.regular, TvUi.DIM);
         sub.setText(Ui.tr("Escolha qual app abre cada serviço. O Explorar pode filtrar por serviços. As sugestões do Início e os streams do Stremio são independentes.",

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="configure_home_title">Настроить главный экран</string>
+    <string name="configure_home_help">Настраивайте каталоги и коллекции главного экрана для профилей Noiro.</string>
+    <string name="configure_home_reload">Перезагрузить</string>
+    <string name="configure_home_load_failed">Не удалось загрузить редактор. Выберите «Обновить», чтобы повторить попытку.</string>
+    <string name="configure_home_webview_unavailable">Редактор главного экрана недоступен на этом телевизоре.</string>
+    <string name="configure_home_exit_title">Выйти из настройки главного экрана?</string>
+    <string name="configure_home_exit_message">Перед выходом сохраните или примените изменения.</string>
+    <string name="configure_home_leave">Выйти</string>
+    <string name="configure_home_open_external">Откройте ссылку на телефоне</string>
+    <string name="configure_home_qr_code">QR-код этой ссылки</string>
+    <string name="configure_home_export_failed">Не удалось экспортировать файл.</string>
+    <string name="configure_home_pointer">Указатель ТВ</string>
+    <string name="configure_home_pointer_on">Указатель включён</string>
+    <string name="configure_home_pointer_help">Стрелки двигают указатель. OK выбирает, «Меню» возвращает к панели.</string>
+    <string name="configure_home_done">Готово</string>
+    <string name="configure_home_import_failed">Выбор файлов недоступен на этом телевизоре.</string>
+    <string name="configure_home_update_required">Откройте настройку главного экрана заново после смены аккаунта на телевизоре.</string>
+    <string name="configure_home_sign_in">Подключить Stremio</string>
+    <string name="configure_home_sign_in_required">Подключите аккаунт Stremio, который вы используете для Noiro, чтобы открыть редактор.</string>
+</resources>

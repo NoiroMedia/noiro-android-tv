@@ -38,6 +38,7 @@ final class Recs {
         int id;
         String logo = "";
         String imdb = "";
+        JSONObject hero;
         double rating;
         int ratingCount;
         String poster;          // Original portrait artwork, separate from the landscape backdrop.

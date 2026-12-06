@@ -49,6 +49,7 @@ public class GridActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (KidsMode.blockAdultScreen(this)) return;
         Ui.init(this);
         heading = getIntent().getStringExtra(TITLE);
         path = getIntent().getStringExtra(PATH);

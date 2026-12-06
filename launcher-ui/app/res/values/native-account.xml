@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_account_title">Noiro Account</string>
+    <string name="native_account_signin_help">Sign in with your existing Noiro email and password.</string>
+    <string name="native_account_email">Email</string>
+    <string name="native_account_password">Password</string>
+    <string name="native_account_signin">Sign in</string>
+    <string name="native_account_connecting">Connecting…</string>
+    <string name="native_account_connected">Your Noiro account is connected on this TV.</string>
+    <string name="native_account_unavailable">Noiro sign-in is unavailable right now. Please try again later.</string>
+    <string name="native_account_invalid_input">Enter a valid email and a password with at least 10 characters.</string>
+    <string name="native_account_invalid_credentials">Unable to sign in with these details. Check your Noiro email and password.</string>
+    <string name="native_account_rate_limited">Too many attempts. Please wait a few minutes before trying again.</string>
+    <string name="native_account_session_expired">Your Noiro session has ended. Sign in again to reconnect.</string>
+    <string name="native_account_storage_failed">Unable to save the account change securely on this TV. Please try again.</string>
+    <string name="native_account_retry">Try again</string>
+    <string name="native_account_refresh">Refresh account</string>
+    <string name="native_account_signout">Sign out on this TV</string>
+    <string name="native_account_signout_help">Sign out of your Noiro account on this TV? Your separate Stremio connection will stay connected.</string>
+    <string name="native_account_signing_out">Signing out…</string>
+    <string name="native_account_signed_out">You are signed out of Noiro on this TV.</string>
+    <string name="native_account_local_signout">Signed out on this TV. The server could not confirm revocation of this session.</string>
+    <string name="native_account_stremio">Manage Stremio connection</string>
+    <string name="native_account_back">Back</string>
+</resources>

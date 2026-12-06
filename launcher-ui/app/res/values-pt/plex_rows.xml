@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plex_rows_title">Fileiras do Plex</string>
+    <string name="plex_rows_help">Escolha as fileiras vinculadas do Plex que aparecem na tela inicial desta TV.</string>
+    <string name="plex_rows_loading">Carregando fileiras do Plex…</string>
+    <string name="plex_rows_sign_in">Conecte o Stremio nos Ajustes para escolher as fileiras do Plex.</string>
+    <string name="plex_rows_cloud_required">As fileiras do Plex precisam de uma conexão ativa com a nuvem Noiro.</string>
+    <string name="plex_rows_main_required">Mude para o perfil Principal para escolher as fileiras do Plex.</string>
+    <string name="plex_rows_unlinked">Conecte o Plex à sua conta Noiro para ver as fileiras aqui.</string>
+    <string name="plex_rows_empty">Esta tela inicial não tem fileiras vinculadas do Plex disponíveis.</string>
+    <string name="plex_rows_unavailable">Não foi possível carregar as fileiras do Plex. Verifique a conexão e tente novamente.</string>
+    <string name="plex_rows_retry">Tentar novamente</string>
+    <string name="plex_rows_back">Voltar</string>
+</resources>

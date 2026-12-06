@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kids_title">Noiro Kids</string>
+    <string name="kids_manage">Kids profile</string>
+    <string name="kids_manage_help">Noiro Kids shows only the movies and episodes you approve on this TV.</string>
+    <string name="kids_empty">No titles have been approved for this profile.</string>
+    <string name="kids_enter">Open Noiro Kids</string>
+    <string name="kids_leave">Exit Noiro Kids</string>
+    <string name="kids_leave_help">Enter the parent PIN to return to Noiro.</string>
+    <string name="kids_set_pin">Set parent PIN</string>
+    <string name="kids_change_pin">Change parent PIN</string>
+    <string name="kids_pin_rule">Use 4 to 8 digits.</string>
+    <string name="kids_new_pin">New PIN</string>
+    <string name="kids_enter_pin">Parent PIN</string>
+    <string name="kids_repeat_pin">Repeat new PIN</string>
+    <string name="kids_confirm">Confirm</string>
+    <string name="kids_back">Back</string>
+    <string name="kids_approve_help">Open a movie or episode’s Sources screen and select Options → Approve for Kids.</string>
+    <string name="kids_approve_title">Approve for Kids</string>
+    <string name="kids_approved">Added to Noiro Kids.</string>
+    <string name="kids_invalid_entry">This title can’t be added to Noiro Kids.</string>
+    <string name="kids_list_full">Noiro Kids has reached its title limit.</string>
+    <string name="kids_remove_title">Remove from Noiro Kids</string>
+    <string name="kids_remove_profile">Remove Kids profile</string>
+    <string name="kids_remove_confirm">This removes the PIN and approved titles from this TV.</string>
+    <string name="kids_invalid_pin">Enter a PIN with 4 to 8 digits.</string>
+    <string name="kids_wrong_pin">Incorrect PIN.</string>
+    <string name="kids_pin_mismatch">The new PINs do not match.</string>
+    <string name="kids_wait">Try again in %1$d seconds.</string>
+    <string name="kids_storage_unavailable">Noiro couldn’t verify the Kids profile on this TV.</string>
+    <string name="kids_loading">Finding a source for this title…</string>
+    <string name="kids_requires_stremio">A parent needs to connect Stremio to play this title.</string>
+    <string name="kids_no_sources">No source for this title can play in Noiro Kids.</string>
+    <string name="kids_source_number">Source %1$d</string>
+</resources>

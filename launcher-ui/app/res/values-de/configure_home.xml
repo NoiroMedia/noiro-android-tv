@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="configure_home_title">Startseite einrichten</string>
+    <string name="configure_home_help">Ordne Startseiten-Kataloge und Sammlungen für deine Noiro-Profile an.</string>
+    <string name="configure_home_reload">Neu laden</string>
+    <string name="configure_home_load_failed">Der Editor konnte nicht geladen werden. Wähle Neu laden, um es erneut zu versuchen.</string>
+    <string name="configure_home_webview_unavailable">Der Startseiten-Editor ist auf diesem Fernseher nicht verfügbar.</string>
+    <string name="configure_home_exit_title">Startseiteneinrichtung verlassen?</string>
+    <string name="configure_home_exit_message">Speichere oder übernimm deine Änderungen vor dem Verlassen.</string>
+    <string name="configure_home_leave">Verlassen</string>
+    <string name="configure_home_open_external">Diesen Link auf dem Smartphone öffnen</string>
+    <string name="configure_home_qr_code">QR-Code für diesen Link</string>
+    <string name="configure_home_export_failed">Die Datei konnte nicht exportiert werden.</string>
+    <string name="configure_home_pointer">TV-Zeiger</string>
+    <string name="configure_home_pointer_on">Zeiger aktiv</string>
+    <string name="configure_home_pointer_help">Pfeiltasten bewegen den Zeiger. OK wählt aus. Menü öffnet die Symbolleiste.</string>
+    <string name="configure_home_done">Fertig</string>
+    <string name="configure_home_import_failed">Die Dateiauswahl ist auf diesem Fernseher nicht verfügbar.</string>
+    <string name="configure_home_update_required">Öffne die Startseiteneinrichtung nach dem Kontowechsel auf dem Fernseher erneut.</string>
+    <string name="configure_home_sign_in">Stremio verbinden</string>
+    <string name="configure_home_sign_in_required">Verbinde das Stremio-Konto, das du für Noiro verwendest, um den Editor zu öffnen.</string>
+</resources>

@@ -7,6 +7,9 @@ import java.util.List;
 
 /** Device preferences shared by embedded and add-on subtitle rendering. */
 final class SubtitlePreferences {
+    private static final String TRANSFER_CONSENT = "subtitle_transfer_consent_version";
+    private static final int TRANSFER_CONSENT_VERSION = 1;
+    private static final String AUTO_TRANSLATE = "subtitle_auto_gemini";
     static final String[] SIZES = {"Small", "Medium", "Default", "Large", "Extra large", "Largest"};
     static final float[] TEXT_SIZES = {22, 26, 30, 36, 42, 48};
     static final String[] COLORS = {"White", "Yellow", "Cyan", "Green", "Orange"};
@@ -26,7 +29,6 @@ final class SubtitlePreferences {
     int borderSize = 2, borderColor, shadowSize = 1, shadowColor;
     int positionMargin = -1;
     List<String> languages = new ArrayList<>();
-    boolean autoGemini;
     String translationTarget = "";
     int font;
     float fineScale=1f;
@@ -34,6 +36,43 @@ final class SubtitlePreferences {
     private static int bounded(int value, int count, int fallback) {
         return value >= 0 && value < count ? value : fallback;
     }
+    static boolean embeddedTranslation(android.content.Context context) {
+        return context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                .getBoolean("subtitle_embedded_translation", true);
+    }
+
+    static void toggleEmbeddedTranslation(Context context) {
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit()
+                .putBoolean("subtitle_embedded_translation", !embeddedTranslation(context)).apply();
+    }
+
+    static boolean transferAllowed(Context context) {
+        return settings(context).getInt(TRANSFER_CONSENT, 0) == TRANSFER_CONSENT_VERSION;
+    }
+
+    static void allowTransfer(Context context) {
+        if (transferAllowed(context)) return;
+        // An old automatic preference must not acquire permission from a manual action.
+        settings(context).edit().putInt(TRANSFER_CONSENT, TRANSFER_CONSENT_VERSION)
+                .putBoolean(AUTO_TRANSLATE, false).apply();
+    }
+
+    static void revokeTransfer(Context context) {
+        settings(context).edit().remove(TRANSFER_CONSENT).putBoolean(AUTO_TRANSLATE, false).apply();
+    }
+
+    static boolean automaticTranslation(Context context) {
+        return transferAllowed(context) && settings(context).getBoolean(AUTO_TRANSLATE, false);
+    }
+
+    static void setAutomaticTranslation(Context context, boolean enabled) {
+        settings(context).edit().putBoolean(AUTO_TRANSLATE, enabled && transferAllowed(context)).apply();
+    }
+
+    private static SharedPreferences settings(Context context) {
+        return context.getSharedPreferences("settings", Context.MODE_PRIVATE);
+    }
+
     static SubtitlePreferences load(Context context) {
         SharedPreferences saved = context.getSharedPreferences("settings", Context.MODE_PRIVATE);
         SubtitlePreferences p = new SubtitlePreferences();
@@ -49,7 +88,6 @@ final class SubtitlePreferences {
         p.shadowSize = bounded(saved.getInt("subtitle_shadow_size", 1), SHADOW_SIZES.length, 1);
         p.shadowColor = bounded(saved.getInt("subtitle_shadow_color", 0), EDGE_COLORS.length, 0);
         p.languages = SubtitleSelection.languages(saved.getString("subtitle_languages", ""));
-        p.autoGemini = saved.getBoolean("subtitle_auto_gemini", false);
         p.translationTarget = SubtitleSelection.normalize(saved.getString("subtitle_translation_target", ""));
         p.font=bounded(saved.getInt("subtitle_font",0),2,0);
         p.fineScale=PlayerSessionPolicy.scale(saved.getFloat("subtitle_fine_scale",1f));
@@ -65,7 +103,7 @@ final class SubtitlePreferences {
                 .putInt("subtitle_shadow_size", shadowSize).putInt("subtitle_shadow_color", shadowColor)
                 .putString("subtitle_languages", String.join(",", languages))
                 .putString("subtitle_translation_target", translationTarget)
-                .putBoolean("subtitle_auto_gemini", autoGemini).putInt("subtitle_font",font).putFloat("subtitle_fine_scale",fineScale).apply();
+                .putInt("subtitle_font",font).putFloat("subtitle_fine_scale",fineScale).apply();
     }
     float bottomFraction() { return positionMargin < 0 ? BOTTOM_FRACTIONS[position] : positionMargin / 1080f; }
     String positionLabel() { return positionMargin < 0 ? POSITIONS[position] : "Custom · " + Math.round(bottomFraction() * 100) + "%"; }

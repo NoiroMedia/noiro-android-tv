@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="noiro_app_theme_title">Uygulama teması</string>
+    <string name="noiro_app_theme_classic">Klasik</string>
+    <string name="noiro_app_theme_ocean">Okyanus</string>
+    <string name="noiro_app_theme_amber">Kehribar</string>
+</resources>

@@ -10,7 +10,17 @@ def generatedConfig = layout.buildDirectory.dir('generated/source/noiroConfig')
 android {
     namespace 'tv.noiro.launcher'
     compileSdk 36
-    defaultConfig { applicationId 'tv.noiro.androidtv'; minSdk 28; targetSdk 33 }
+    buildFeatures { buildConfig true }
+    defaultConfig {
+        applicationId 'tv.noiro.androidtv'
+        minSdk 28
+        targetSdk 33
+        buildConfigField 'String', 'NOIRO_ACCOUNT_API_BASE', '"https://noiro.tv/api/noiro-account/v1/"'
+        buildConfigField 'String', 'NOIRO_ACCOUNT_STORAGE_SUFFIX', '""'
+        buildConfigField 'boolean', 'NOIRO_ACCOUNT_LAB', 'false'
+        buildConfigField 'boolean', 'PLAY_DISTRIBUTION', 'false'
+        buildConfigField 'boolean', 'LISTING_CAPTURE_QA', 'false'
+    }
     sourceSets.main {
         manifest.srcFile 'app/AndroidManifest.xml'
         java.srcDirs = ['app/src']
@@ -69,6 +79,7 @@ tasks.register('generateNoiroConfig') {
 final class Config {
     private Config() {}
     static final String TMDB_KEY = "";
+    static final String WETRAKR_CLIENT_ID = "";
     static final String TMDB_REGION = ${quote(region)};
     static final String LATITUDE = ${quote(number('latitude', '40.7128'))};
     static final String LONGITUDE = ${quote(number('longitude', '-74.0060'))};

@@ -10,7 +10,8 @@ public class UpdatesActivity extends Activity implements LauncherUpdates.Listene
     private Button check, install;
     private boolean awaitingInstallPermission;
     @Override protected void onCreate(Bundle state) {
-        super.onCreate(state); Ui.init(this);
+        super.onCreate(state);
+        if (KidsMode.blockAdultScreen(this)) return; Ui.init(this);
         awaitingInstallPermission = state != null && state.getBoolean("awaitingInstallPermission", false);
         float k=TvUi.k(this);
         LinearLayout root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);

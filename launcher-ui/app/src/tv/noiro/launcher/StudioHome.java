@@ -6,6 +6,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -15,17 +16,44 @@ import java.util.HashSet;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** Read-only projection of the account's published Studio Home and selected Plex rows. */
 final class StudioHome {
     private static final String API = "https://noiro.tv/api/stremio-for-kodi/v1/";
     private static final int ROW_LIMIT = 60;
+    static final int PROFILE_LIMIT = 6;
+    private static final AtomicInteger PROFILE_CHANGES = new AtomicInteger();
     private static final ExecutorService DISCOVER_ID_LOOKUPS = Executors.newFixedThreadPool(3);
+    private static int editorRevision;
 
     static final class Profile {
-        final String id, name;
-        Profile(String id, String name) { this.id = id; this.name = name; }
+        final String id, name, avatar, colour;
+        final long revision;
+
+        Profile(String id, String name, String avatar, String colour, long revision) {
+            this.id = id;
+            this.name = name;
+            this.avatar = avatar;
+            this.colour = colour;
+            this.revision = revision;
+        }
+
+        boolean canRename() { return revision > 0 && !avatar.isEmpty() && !colour.isEmpty(); }
     }
+
+    static final class ProfileSnapshot {
+        final List<Profile> entries;
+        final String accountBinding;
+
+        ProfileSnapshot(List<Profile> entries, String accountBinding) {
+            this.entries = Collections.unmodifiableList(entries);
+            this.accountBinding = accountBinding;
+        }
+
+        boolean canEdit() { return !accountBinding.isEmpty(); }
+    }
+
     static final class Card {
         final String id, name, type, image, background, logo, detail, summary;
         final boolean landscape, portraitArtwork;
@@ -75,7 +103,7 @@ final class StudioHome {
     static final class Row {
         final String name;
         final boolean discover;
-        String catalogId = "";
+        String catalogId = "", plexId = "";
         boolean freeToWatch;
         final List<Card> cards = new ArrayList<>();
         Row(String name) { this(name, false); }
@@ -94,6 +122,10 @@ final class StudioHome {
 
     private StudioHome() {}
 
+    // Returning from the editor invalidates the published Home snapshot.
+    static void editorReturned() { editorRevision++; }
+    static int editorRevision() { return editorRevision; }
+
     static String selection(Context c, AccountState owner) {
         return c.getSharedPreferences("studio-home", Context.MODE_PRIVATE).getString(owner.uid, "main");
     }
@@ -108,18 +140,56 @@ final class StudioHome {
     }
 
     static List<Profile> profiles(AccountState owner) throws Exception {
+        return profileSnapshot(owner).entries;
+    }
+
+    static ProfileSnapshot profileSnapshot(AccountState owner) throws Exception {
         JSONObject payload = request(owner, "studio-profiles", "");
         if (!owner.uid.equals(payload.optString("stremioUid"))) throw new AccountHttp.Failure("identity_mismatch");
+        return profileSnapshot(payload);
+    }
+
+    private static ProfileSnapshot profileSnapshot(JSONObject payload) throws AccountHttp.Failure {
+        JSONArray list = payload.optJSONArray("profiles");
+        if (list == null || list.length() > PROFILE_LIMIT) throw new AccountHttp.Failure("service_unavailable");
         List<Profile> profiles = new ArrayList<>();
-        for (JSONObject item : objects(payload.optJSONArray("profiles"))) {
+        Set<String> seen = new HashSet<>();
+        for (JSONObject item : objects(list)) {
             String id = item.optString("id"), name = value(item, "name");
-            if (validProfile(id) && !name.isEmpty()) profiles.add(new Profile(id, name));
+            if (validProfile(id) && !name.isEmpty() && seen.add(id)) {
+                profiles.add(new Profile(id, name, value(item, "avatar"), value(item, "colour"), item.optLong("revision", -1)));
+            }
         }
-        return profiles;
+        String binding = payload.optString("accountBinding");
+        return new ProfileSnapshot(profiles, binding.matches("[a-f0-9]{64}") ? binding : "");
+    }
+
+    static int profileChanges() { return PROFILE_CHANGES.get(); }
+
+    static ProfileSnapshot saveProfile(AccountState owner, ProfileSnapshot snapshot, Profile profile, String name)
+            throws Exception {
+        if (!snapshot.canEdit()) throw new AccountHttp.Failure("server_update_required");
+        if (!validProfile(profile.id) || profile.revision < 0 || profile.revision >= 9_007_199_254_740_991L
+                || name.isEmpty() || name.length() > 32 || name.chars().anyMatch(c -> c < 32 || c == 127))
+            throw new AccountHttp.Failure("invalid_profile");
+        JSONObject change = new JSONObject().put("id", profile.id).put("name", name)
+                .put("avatar", profile.avatar).put("colour", profile.colour).put("baseRevision", profile.revision);
+        JSONObject body = new JSONObject().put("stremioUid", owner.uid)
+                .put("accountBinding", snapshot.accountBinding).put("profiles", new JSONArray().put(change));
+        ProfileSnapshot merged = profileSnapshot(request(owner, "studio-profiles/sync", "", body));
+        if (!snapshot.accountBinding.equals(merged.accountBinding))
+            throw new AccountHttp.Failure("account_binding_changed");
+        PROFILE_CHANGES.incrementAndGet();
+        return merged;
     }
 
     static Home read(AccountState owner, String profile) throws Exception {
         return studioRows(request(owner, "studio-home", query("viewerId", profile)));
+    }
+
+    static JSONObject continuePage(AccountState owner, String viewer, String source) throws Exception {
+        String params = query("viewerId", viewer) + "&" + (source.isEmpty() ? "status=1" : query("continueSource", source));
+        return request(owner, "studio-home", params);
     }
 
     static Home studioRows(JSONObject response) {
@@ -234,10 +304,26 @@ final class StudioHome {
         return result;
     }
 
+    static final class PlexHome {
+        final List<Row> rows;
+        final boolean connected;
+
+        PlexHome(List<Row> rows, boolean connected) {
+            this.rows = rows;
+            this.connected = connected;
+        }
+    }
+
+    static PlexHome plexHome(AccountState owner) throws Exception {
+        JSONObject data = request(owner, "plex-catalogs", query("browse", "home"));
+        List<Row> rows = plexRows(data);
+        return new PlexHome(rows, data.optBoolean("connected", !rows.isEmpty()));
+    }
+
     static List<Row> plex(AccountState owner, String service) throws Exception {
-        String browse = service.isEmpty() ? "home" : service;
-        JSONObject data = request(owner, "plex-catalogs", query("browse", browse));
-        if (!service.isEmpty() && !data.optString("layout").equals("discover") && service.startsWith("plex:service:")) {
+        if (service.isEmpty()) return plexHome(owner).rows;
+        JSONObject data = request(owner, "plex-catalogs", query("browse", service));
+        if (!data.optString("layout").equals("discover") && service.startsWith("plex:service:")) {
             data = request(owner, "plex-catalogs", query("service", service));
         }
         return plexRows(data);
@@ -253,6 +339,7 @@ final class StudioHome {
             boolean discover = !item.optString("id").startsWith("pms:");
             Row row = new Row(combined ? name : (discover ? "Plex Discover" : "Plex") + " · " + name, discover);
             row.catalogId = item.optString("id", name);
+            row.plexId = value(item, "id");
             row.freeToWatch = item.optString("source").equals("free");
             row.cards.addAll(titles(item.optJSONArray("items"), landscape));
             if (!row.cards.isEmpty()) rows.add(row);
@@ -296,7 +383,7 @@ final class StudioHome {
         return card.title() && card.id.matches("plex:[a-f0-9]{24}") ? card.key() : "";
     }
 
-    private static String imdbIdentity(Card card) {
+    static String imdbIdentity(Card card) {
         if (card.id.matches("tt[0-9]{5,12}")) return card.id;
         String imdb = value(card.metadata, "imdbId");
         if (!imdb.matches("tt[0-9]{5,12}")) imdb = value(card.metadata, "imdb_id");
@@ -388,7 +475,7 @@ final class StudioHome {
 
     static final class Hero {
         final String background, logo, description, rating;
-        final JSONObject discover;
+        final JSONObject discover, fields;
         final List<String> tags = new ArrayList<>();
 
         Hero(JSONObject... sources) {
@@ -397,21 +484,8 @@ final class StudioHome {
 
         Hero(JSONObject discover, JSONObject[] sources) {
             this.discover = discover;
-            JSONObject meta = new JSONObject();
-            try {
-                for (String key : new String[]{"background", "logo", "description", "imdbRating",
-                        "released", "releaseInfo", "year", "genres", "runtime"}) {
-                    for (JSONObject source : sources) {
-                        if (source == null || value(source, key).isEmpty()) continue;
-                        if (key.equals("genres") && (source.optJSONArray(key) == null
-                                || source.optJSONArray(key).length() == 0)) continue;
-                        meta.put(key, source.opt(key));
-                        break;
-                    }
-                }
-            } catch (org.json.JSONException invalid) {
-                throw new IllegalArgumentException("Invalid hero metadata", invalid);
-            }
+            fields = heroMetadata(sources);
+            JSONObject meta = fields;
             background = art(meta, "background");
             logo = art(meta, "logo");
             description = value(meta, "description");
@@ -439,6 +513,66 @@ final class StudioHome {
                 if (length > 0) tags.add(length >= 60 ? (length / 60) + " h " + (length % 60) + " min" : length + " min");
             } else if (!runtime.isEmpty()) tags.add(runtime);
         }
+
+    }
+
+    static JSONObject heroMetadata(JSONObject... sources) {
+        JSONObject fields = new JSONObject();
+        try {
+            for (String key : new String[]{"background", "logo", "description", "imdbRating",
+                    "released", "releaseInfo", "year", "genres", "runtime"}) {
+                for (JSONObject source : sources) {
+                    if (source == null) continue;
+                    if ("genres".equals(key)) {
+                        JSONArray genres = heroGenres(source);
+                        if (genres.length() == 0) continue;
+                        fields.put(key, genres);
+                    } else {
+                        String text = heroField(source, key);
+                        if (text.isEmpty()) continue;
+                        fields.put(key, text);
+                    }
+                    break;
+                }
+            }
+        } catch (org.json.JSONException invalid) {
+            throw new IllegalArgumentException("Invalid hero metadata", invalid);
+        }
+        return fields;
+    }
+
+    private static String heroField(JSONObject source, String key) {
+        String text = value(source, key);
+        switch (key) {
+            case "description": return text.isEmpty() ? value(source, "overview") : text;
+            case "released":
+                if (text.isEmpty()) text = value(source, "release_date");
+                return text.isEmpty() ? value(source, "first_air_date") : text;
+            case "background":
+                if (text.isEmpty()) text = value(source, "landscape");
+                if (text.isEmpty()) text = value(source, "backdrop_path");
+                return text.matches("/[A-Za-z0-9_.-]+") ? Tmdb.BACKDROP + text : safeImage(text);
+            case "runtime":
+                if (source.opt(key) instanceof Number) {
+                    int minutes = source.optInt(key);
+                    return minutes > 0 ? minutes + " min" : "";
+                }
+                return text;
+            default: return text;
+        }
+    }
+
+    private static JSONArray heroGenres(JSONObject source) {
+        JSONArray genres = source.optJSONArray("genres");
+        if (genres == null || genres.length() == 0) genres = source.optJSONArray("genre");
+        JSONArray names = new JSONArray();
+        for (int i = 0; genres != null && i < Math.min(30, genres.length()); i++) {
+            Object candidate = genres.opt(i);
+            String name = candidate instanceof String ? ((String) candidate).trim()
+                    : candidate instanceof JSONObject ? value((JSONObject) candidate, "name") : "";
+            if (!name.isEmpty() && !"null".equals(name)) names.put(name);
+        }
+        return names;
     }
 
     private static JSONObject savedMetadata(Tmdb.Title title) {
@@ -483,10 +617,8 @@ final class StudioHome {
         if (imdb.matches("tt[0-9]{5,12}") && (type.equals("series") || type.equals("movie"))
                 && (plex == null || value(plex, "description").isEmpty())) {
             try {
-                JSONObject meta = AccountHttp.call("https://v3-cinemeta.strem.io/meta/" + type + "/" + imdb + ".json",
-                        null, "", 6500).optJSONObject("meta");
-                if (meta != null && imdb.equals(value(meta, "id"))) cinemeta = meta;
-            } catch (AccountHttp.Failure ignored) { }
+                cinemeta = FreeCatalog.metadata(type, imdb);
+            } catch (Exception ignored) { }
         }
         return new Hero(plex, new JSONObject[]{plex, card.metadata, cinemeta});
     }

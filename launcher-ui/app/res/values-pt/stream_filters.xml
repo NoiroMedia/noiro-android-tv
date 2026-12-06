@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stream_filter_title">Filtros de fontes</string>
+    <string name="stream_filter_resolution">Resolução mínima</string>
+    <string name="stream_filter_any">Qualquer resolução</string>
+    <string name="stream_filter_720">720p ou superior</string>
+    <string name="stream_filter_1080">1080p ou superior</string>
+    <string name="stream_filter_4k">4K ou superior</string>
+    <string name="stream_filter_include">Incluir palavras-chave</string>
+    <string name="stream_filter_exclude">Excluir palavras-chave</string>
+    <string name="stream_filter_include_help">Mostra a fonte se o rótulo contiver alguma das palavras incluídas. Use vírgulas para separá-las.</string>
+    <string name="stream_filter_exclude_help">Oculta a fonte se o rótulo contiver alguma das palavras excluídas. Use vírgulas para separá-las.</string>
+    <string name="stream_filter_enabled">Ativado</string>
+    <string name="stream_filter_disabled">Desativado</string>
+    <string name="stream_filter_clear">Limpar filtros</string>
+    <string name="stream_filter_save">Aplicar</string>
+    <string name="stream_filter_loading">Filtrando fontes…</string>
+    <string name="stream_filter_no_results">Nenhuma fonte corresponde a esses filtros. Limpe os filtros para ver todas as fontes.</string>
+    <string name="stream_filter_presets">Predefinições salvas</string>
+    <string name="stream_filter_preset_new">Salvar filtros atuais</string>
+    <string name="stream_filter_preset_name">Nome da predefinição</string>
+    <string name="stream_filter_preset_update">Substituir pelos filtros atuais</string>
+    <string name="stream_filter_preset_delete">Excluir predefinição</string>
+    <string name="stream_filter_preset_confirm_delete">Excluir esta predefinição?</string>
+    <string name="stream_filter_preset_invalid_name">Digite um nome para a predefinição.</string>
+    <string name="stream_filter_preset_duplicate">Esse nome já está em uso.</string>
+    <string name="stream_filter_preset_limit">Você pode salvar até 8 predefinições.</string>
+    <string name="stream_filter_preset_saved">Predefinição salva.</string>
+</resources>

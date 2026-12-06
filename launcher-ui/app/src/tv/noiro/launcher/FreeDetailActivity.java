@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.View;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -35,6 +36,7 @@ public class FreeDetailActivity extends Activity {
     private final Map<String, PlayerSessionPolicy.Episode> episodeCards = new LinkedHashMap<>();
     private final Map<String, Integer> seasonCards = new LinkedHashMap<>();
     private KodiHomeView results;
+    private EpisodeWatched marks;
     private AccountState owner;
     private String type, imdb, name;
     private JSONObject metadata;
@@ -42,10 +44,11 @@ public class FreeDetailActivity extends Activity {
     private List<PlayerSessionPolicy.Episode> episodes = Collections.emptyList();
     private Thread worker;
     private int generation, selectedSeason = -1;
-    private boolean loading, episodeFailure;
+    private boolean loading, episodeFailure, moviePreview;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (KidsMode.blockAdultScreen(this)) return;
         Ui.init(this);
         Images.init(this);
         owner = NoiroAccount.current();
@@ -56,6 +59,10 @@ public class FreeDetailActivity extends Activity {
         if (type.isEmpty() || !FreeCatalog.imdb(imdb)) { finish(); return; }
         results = new KodiHomeView(this, unused -> { }, this::onBackPressed, null, null);
         results.setResultCardOpener(this::openCard);
+        results.setEpisodeDecoration((tile, card) -> {
+            PlayerSessionPolicy.Episode ep = episodeCards.get(card.id);
+            if (ep != null) marks.bind(tile, ep.season, ep.number, card.name, card.summary, null);
+        });
         results.setResultVersionBadge("");
         setContentView(results);
         load();
@@ -70,14 +77,32 @@ public class FreeDetailActivity extends Activity {
 
     private void load() {
         if (loading || !current()) return;
+        marks = new EpisodeWatched(this, imdb, 0, unused -> {
+            List<Integer> keys = new ArrayList<>();
+            for (PlayerSessionPolicy.Episode ep : episodes) keys.add(EpisodeRange.key(ep.season, ep.number));
+            return keys;
+        });
         loading = true;
         selectedSeason = -1;
         results.startResults(name, false);
+        String catalogName = name;
         int run = ++generation;
         worker = new Thread(() -> {
             try {
-                JSONObject details = FreeCatalog.metadata(type, imdb);
+                JSONObject details;
+                boolean preview = false;
+                try {
+                    details = FreeCatalog.metadata(type, imdb);
+                } catch (Exception missingDetails) {
+                    // The catalog already validated this movie ID. Playback can request its
+                    // sources even when the public metadata service is temporarily unavailable.
+                    if (!type.equals("movie") || catalogName.isEmpty() || Thread.currentThread().isInterrupted())
+                        throw missingDetails;
+                    details = new JSONObject().put("id", imdb).put("type", type).put("name", catalogName);
+                    preview = true;
+                }
                 StudioHome.Card loaded = FreeCatalog.card(details, type);
+                if (loaded == null) throw new IllegalArgumentException("Invalid title metadata");
                 List<PlayerSessionPolicy.Episode> roster = Collections.emptyList();
                 boolean failed = false;
                 if (type.equals("series")) {
@@ -86,14 +111,17 @@ public class FreeDetailActivity extends Activity {
                 }
                 List<PlayerSessionPolicy.Episode> finalRoster = roster;
                 boolean finalFailed = failed;
+                boolean finalPreview = preview;
+                JSONObject finalDetails = details;
                 main.post(() -> {
                     if (!current() || generation != run) return;
                     loading = false;
-                    metadata = details;
+                    metadata = finalDetails;
                     title = loaded;
                     name = loaded.name;
                     episodes = finalRoster;
                     episodeFailure = finalFailed;
+                    moviePreview = finalPreview;
                     showSeasons();
                 });
             } catch (Exception unavailable) {
@@ -121,8 +149,11 @@ public class FreeDetailActivity extends Activity {
         seasonCards.clear();
         episodeCards.clear();
         results.startResults(name, false);
+        results.setResultLandscapeOnly(false);
         if (type.equals("movie")) {
             pin(Ui.tr("Filme", "Movie"), Ui.tr("Reproduzir", "Play"), () -> play(imdb, ""));
+            if (moviePreview) results.resultMessage(Ui.tr("Detalhes indisponíveis. Você ainda pode verificar as fontes.",
+                    "Details are unavailable. You can still check playback sources."));
             return;
         }
         List<StudioHome.Card> cards = new ArrayList<>();
@@ -142,6 +173,7 @@ public class FreeDetailActivity extends Activity {
     }
 
     private void showEpisodes(int season) {
+        marks.clearTiles();
         selectedSeason = season;
         episodeCards.clear();
         String context = Ui.tr("Temporada ", "Season ") + season;
@@ -206,14 +238,26 @@ public class FreeDetailActivity extends Activity {
         if (title == null || !current()) return;
         boolean saved = FreeWatchlist.contains(this, title);
         String label = saved ? Ui.tr("Remover da minha lista", "Remove from My list") : Ui.tr("Minha lista", "Add to My list");
+        String refresh = Ui.tr("Atualizar", "Refresh");
+        String[] actions = TrailerPlaybackPolicy.usesYouTubeApp() ? new String[]{label, refresh}
+                : new String[]{label, refresh, Ui.tr("Assistir ao trailer", "Play trailer", "Ver tráiler")};
         new AlertDialog.Builder(this, R.style.Noiro_MenuDialog).setTitle(name)
-                .setItems(new String[]{label, Ui.tr("Atualizar", "Refresh")}, (dialog, which) -> {
+                .setItems(actions, (dialog, which) -> {
                     if (!current()) return;
                     if (which == 1) { load(); return; }
+                    if (which == 2) { playTrailer(); return; }
                     FreeWatchlist.toggle(this, title);
                     Toast.makeText(this, saved ? Ui.tr("Removido da lista", "Removed from My list")
                             : Ui.tr("Adicionado à lista", "Added to My list"), Toast.LENGTH_SHORT).show();
                 }).show();
+    }
+
+    private void playTrailer() {
+        String trailerName = name + " · Trailer";
+        TrailerLoading.resolve(this, this::current,
+                () -> TrailerResolver.resolve(FreeCatalog.trailerKey(type, imdb), imdb),
+                source -> NoiroPlayerActivity.openTrailer(this, source, imdb, trailerName),
+                () -> Toast.makeText(this, "Couldn't load this trailer. Please try again later.", Toast.LENGTH_LONG).show());
     }
 
     @Override public void onBackPressed() {
@@ -239,6 +283,7 @@ public class FreeDetailActivity extends Activity {
             episodeCards.clear();
             load();
         }
+        if (marks != null) marks.resume();
         results.resume();
     }
 

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_catalog_organize">Управление каталогами на главной</string>
+    <string name="home_catalog_hidden_item">Скрыто · %1$s</string>
+    <string name="home_catalog_reset">Восстановить настройки по умолчанию</string>
+    <string name="home_catalog_empty">На главной пока нет загруженных каталогов.</string>
+    <string name="home_catalog_move_up">Переместить выше</string>
+    <string name="home_catalog_move_down">Переместить ниже</string>
+    <string name="home_catalog_hide">Скрыть на главной</string>
+    <string name="home_catalog_show">Показать на главной</string>
+    <string name="home_catalog_rename">Переименовать на этом телевизоре</string>
+    <string name="home_catalog_clear_name">Вернуть исходное название</string>
+    <string name="home_catalog_save">Сохранить</string>
+    <string name="home_catalog_invalid_name">Введите название длиной до 64 символов.</string>
+    <string name="home_catalog_save_failed">Не удалось сохранить расположение каталогов на этом телевизоре.</string>
+</resources>

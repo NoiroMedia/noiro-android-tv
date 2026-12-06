@@ -10,11 +10,13 @@ import java.util.function.Function;
 final class HomeRowOrder {
     private HomeRowOrder() {}
 
+    static boolean continuing(String slot) { return "continue".equals(slot) || slot.startsWith("continue:"); }
+
     static <T> List<T> reconcile(String slot, List<T> previous, List<T> incoming, Function<T, String> key) {
         Map<String, T> remaining = new LinkedHashMap<>();
         for (T item : incoming) remaining.putIfAbsent(key.apply(item), item);
         List<T> ordered = new ArrayList<>();
-        if (!"continue".equals(slot)) {
+        if (!continuing(slot)) {
             for (T item : previous) {
                 T updated = remaining.remove(key.apply(item));
                 if (updated != null) ordered.add(updated);

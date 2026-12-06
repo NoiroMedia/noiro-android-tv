@@ -70,6 +70,7 @@ public final class PlexLibraryActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (KidsMode.blockAdultScreen(this)) return;
         Ui.init(this);
         scale = TvUi.k(this);
         vault = new PrivatePlexVault(this);
@@ -94,6 +95,7 @@ public final class PlexLibraryActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        if (KidsMode.blockAdultScreen(this)) return;
         if (reopenOnResume) {
             reopenOnResume = false;
             open();
@@ -365,8 +367,13 @@ public final class PlexLibraryActivity extends Activity {
                 if (state == Player.STATE_READY) ready = true;
             }
 
+            @Override public void onRenderedFirstFrame() {
+                if (BuildConfig.DEBUG) android.util.Log.i("NoiroPlexTest", "first_video_frame");
+            }
+
             @Override public void onPlayerError(PlaybackException error) {
                 if (player != configured || playback != expected || isFinishing() || isDestroyed()) return;
+                if (BuildConfig.DEBUG) android.util.Log.i("NoiroPlexTest", "playback_error_" + error.errorCode);
                 if (!recoverable(error.errorCode)) {
                     playbackFailure(expected, "This Plex video could not play directly on this TV.");
                     return;

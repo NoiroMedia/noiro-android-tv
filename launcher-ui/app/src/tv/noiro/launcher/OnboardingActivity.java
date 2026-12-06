@@ -17,7 +17,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-/** Free Stremio approval; a Noiro cloud connection is a separate, optional step. */
+/** Stremio approval and optional access to linked Noiro cloud features. */
 public class OnboardingActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private volatile int generation;
@@ -44,6 +44,7 @@ public class OnboardingActivity extends Activity {
     private String loginTitle() { return AppIdentity.standalone(this) ? "Connect Stremio" : text(R.string.login_title); }
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        if (KidsMode.blockAdultScreen(this)) return;
         Ui.init(this);
         k = TvUi.k(this);
         manage = getIntent().getBooleanExtra("manage", false);
@@ -130,7 +131,7 @@ public class OnboardingActivity extends Activity {
         worker = new Thread(() -> {
             try {
                 StremioLogin.Code code = StremioLogin.create();
-                Bitmap qr = render(Qr.encode(code.url), Math.round(340 * k));
+                Bitmap qr = TvUi.qrBitmap(Qr.encode(code.url), Math.round(340 * k));
                 main.post(() -> {
                     if (!current(run)) return;
                     content.removeAllViews();
@@ -253,11 +254,17 @@ public class OnboardingActivity extends Activity {
         button(text(R.string.login_start), v -> {
             openHome();
         }).requestFocus();
-        button(standalone ? NoiroAccount.ready() ? "Manage Noiro cloud (optional)" : "Noiro cloud (optional)"
-                : text(R.string.login_refresh), v -> { if (standalone) openCloudInfo(); else sync(); });
-        if (standalone) button("TMDB metadata (optional)", v -> startActivity(new Intent(this, TmdbSetupActivity.class)));
-        if (!AppIdentity.standalone(this))
-            button(text(R.string.login_home_setup), v -> startActivity(new Intent(this, HomeSetupActivity.class)));
+        if (AppIdentity.appFirst(this) && NoiroAccount.ready()) {
+            button("Profiles and viewing sync", v -> startActivity(new Intent(this, SettingsActivity.class)));
+        } else {
+            button(standalone ? NoiroAccount.ready() ? "Manage Noiro cloud (optional)" : "Noiro cloud (optional)"
+                    : text(R.string.login_refresh), v -> { if (standalone) openCloudInfo(); else sync(); });
+        }
+        if (standalone) {
+            button(text(R.string.configure_home_title), v -> ConfigureHomeActivity.open(this));
+            button("TMDB metadata (optional)", v -> startActivity(new Intent(this, TmdbSetupActivity.class)));
+            button(text(R.string.wetrakr_title), v -> startActivity(new Intent(this, WeTrakrSetupActivity.class)));
+        } else button(text(R.string.login_home_setup), v -> startActivity(new Intent(this, HomeSetupActivity.class)));
         if (manage || standalone) {
             button(text(R.string.login_sign_out), v -> confirmSignOut());
         }
@@ -295,9 +302,21 @@ public class OnboardingActivity extends Activity {
         line("Manage Home and profiles on Noiro.tv, add eligible Plex rows, sync Main profile watching progress and player settings, save a default audio language, and translate supported subtitles with AI. Connect the services you want to use.", 25, TvUi.DIM);
         line("Basic browsing and playback with your own add-ons stay free. Cloud access uses a Noiro Supporter membership and the required account connections.", 24, TvUi.DIM);
         displayedMembership = NoiroAccount.supporterStatus();
-        line(SupporterPresentation.detail(displayedMembership), 27, TvUi.INK);
+        line(SupporterPresentation.detail(displayedMembership, BuildConfig.PLAY_DISTRIBUTION), 27, TvUi.INK);
         if (!cloudFailure.isEmpty()) line(cloudMessage(cloudFailure), 25, TvUi.INK);
 
+        if (BuildConfig.PLAY_DISTRIBUTION) {
+            button(text(R.string.play_supporter_title), v -> startActivity(new Intent(this, PlaySupporterActivity.class)));
+        } else showCloudWebsite();
+        button(NoiroAccount.current().signedIn() ? "Check cloud connection" : "Connect free Stremio account first", v -> {
+            if (NoiroAccount.current().signedIn()) sync();
+            else { cloudInfo = false; cloudLogin = true; login(); }
+        }).requestFocus();
+        button("Continue using Noiro free", v -> openHome());
+        button("Back", v -> leaveCloudInfo());
+    }
+
+    private void showCloudWebsite() {
         String[] pages = {"Membership plans", "Connect Stremio", "TMDB setup"};
         String[] urls = {"https://noiro.tv/?page=Supporters",
                 "https://noiro.tv/?page=Account&tab=connections&provider=Stremio",
@@ -306,7 +325,7 @@ public class OnboardingActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         ImageView qr = new ImageView(this);
-        qr.setImageBitmap(render(Qr.encode(url), Math.round(230 * k)));
+        qr.setImageBitmap(TvUi.qrBitmap(Qr.encode(url), Math.round(230 * k)));
         qr.setContentDescription("Noiro " + pages[cloudLink] + " QR code");
         row.addView(qr, new LinearLayout.LayoutParams(Math.round(230 * k), Math.round(230 * k)));
         TextView steps = TvUi.text(this, k, 24, Ui.regular, TvUi.INK);
@@ -324,18 +343,15 @@ public class OnboardingActivity extends Activity {
                 .setTitle("Open on your phone").setSingleChoiceItems(pages, cloudLink, (dialog, which) -> {
                     dialog.dismiss(); cloudLink = which; showCloudInfo();
                 }).setNegativeButton(android.R.string.cancel, null).show());
-        button(NoiroAccount.current().signedIn() ? "Check cloud connection" : "Connect free Stremio account first", v -> {
-            if (NoiroAccount.current().signedIn()) sync();
-            else { cloudInfo = false; cloudLogin = true; login(); }
-        }).requestFocus();
-        button("Continue using Noiro free", v -> openHome());
-        button("Back", v -> leaveCloudInfo());
     }
 
     private String cloudMessage(String code) {
         switch (code) {
-            case "supporter_required": return "No active Supporter access was found. Check your membership on Noiro.tv. Existing customers should sign in with their original account before choosing a new plan.";
+            case "supporter_required": return BuildConfig.PLAY_DISTRIBUTION
+                    ? "No active cloud access was found. Check which Stremio account is linked to your existing Noiro account."
+                    : "No active Supporter access was found. Check your membership on Noiro.tv. Existing customers should sign in with their original account before choosing a new plan.";
             case "account_link_required": return "Link the same Stremio account in Noiro.tv → Account → Connections, then check again.";
+            case "linked_account_required": return "To use cloud viewing sync and profiles, link this Stremio account in Noiro.tv → Account → Connections.";
             case "identity_mismatch": return "The cloud account does not match this TV. In Noiro.tv → Account → Connections, link the same Stremio account used here, then check again.";
             case "tmdb_not_connected":
             case "tmdb_reconnect_required": return "Finish TMDB setup in Noiro.tv → Account → Overview → Configure Main → Setup → API keys & OAuth, then check again.";

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stream_filter_title">Filtros de fuentes</string>
+    <string name="stream_filter_resolution">Resolución mínima</string>
+    <string name="stream_filter_any">Cualquier resolución</string>
+    <string name="stream_filter_720">720p o superior</string>
+    <string name="stream_filter_1080">1080p o superior</string>
+    <string name="stream_filter_4k">4K o superior</string>
+    <string name="stream_filter_include">Incluir palabras clave</string>
+    <string name="stream_filter_exclude">Excluir palabras clave</string>
+    <string name="stream_filter_include_help">Muestra una fuente si su etiqueta contiene alguna de las palabras incluidas. Sepáralas con comas.</string>
+    <string name="stream_filter_exclude_help">Oculta una fuente si su etiqueta contiene alguna de las palabras excluidas. Sepáralas con comas.</string>
+    <string name="stream_filter_enabled">Activado</string>
+    <string name="stream_filter_disabled">Desactivado</string>
+    <string name="stream_filter_clear">Limpiar filtros</string>
+    <string name="stream_filter_save">Aplicar</string>
+    <string name="stream_filter_loading">Filtrando fuentes…</string>
+    <string name="stream_filter_no_results">Ninguna fuente coincide con estos filtros. Límpialos para mostrar todas las fuentes.</string>
+    <string name="stream_filter_presets">Preajustes guardados</string>
+    <string name="stream_filter_preset_new">Guardar filtros actuales</string>
+    <string name="stream_filter_preset_name">Nombre del preajuste</string>
+    <string name="stream_filter_preset_update">Reemplazar con los filtros actuales</string>
+    <string name="stream_filter_preset_delete">Eliminar preajuste</string>
+    <string name="stream_filter_preset_confirm_delete">¿Eliminar este preajuste guardado?</string>
+    <string name="stream_filter_preset_invalid_name">Escribe un nombre para el preajuste.</string>
+    <string name="stream_filter_preset_duplicate">Ya existe un preajuste con ese nombre.</string>
+    <string name="stream_filter_preset_limit">Puedes guardar hasta 8 preajustes.</string>
+    <string name="stream_filter_preset_saved">Preajuste guardado.</string>
+</resources>

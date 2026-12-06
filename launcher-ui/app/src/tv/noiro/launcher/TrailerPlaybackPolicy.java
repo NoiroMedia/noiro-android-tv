@@ -24,6 +24,15 @@ final class TrailerPlaybackPolicy {
     }
     synchronized void cancel() { pending = null; }
 
+    static boolean usesYouTubeApp() {
+        return BuildConfig.PLAY_DISTRIBUTION && !BuildConfig.LISTING_CAPTURE_QA;
+    }
+
+    static boolean tryAlternate(String code) {
+        return "trailer_unavailable".equals(code) || "server_update_required".equals(code)
+                || "service_unavailable".equals(code);
+    }
+
     static String failureMessage(String code) {
         if ("supporter_required".equals(code) || "account_unavailable".equals(code))
             return "Check your Noiro cloud access before playing this Plex trailer.";
@@ -32,7 +41,7 @@ final class TrailerPlaybackPolicy {
             return "Check your linked Stremio and Plex accounts in Noiro cloud, then try again.";
         if ("rate_limited".equals(code)) return "Too many trailer requests. Wait a moment and try again.";
         if ("trailer_unavailable".equals(code) || "server_update_required".equals(code))
-            return "Plex did not provide a playable trailer for this item. Try another trailer.";
+            return "No playable trailer was found for this Plex title.";
         return "Couldn't load this Plex trailer. Try again in a moment.";
     }
 }

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="viewing_sync_title">Viewing sync</string>
+    <string name="viewing_sync_stremio_disconnected">Stremio signed out</string>
+    <string name="viewing_sync_stremio_connected">Stremio connected</string>
+    <string name="viewing_sync_stremio_identity">Stremio · %1$s</string>
+    <string name="viewing_sync_connect_status">Connect Stremio to save progress</string>
+    <string name="viewing_sync_connect_info">Use the Stremio QR code to connect your account and keep Continue Watching on this TV.</string>
+    <string name="viewing_sync_local_status">Progress on this TV</string>
+    <string name="viewing_sync_local_info">Your progress stays on this TV with this Stremio account. To sync across devices, link the same Stremio account to Noiro Supporter.</string>
+    <string name="viewing_sync_cloud_status">Main profile · Noiro cloud connected</string>
+    <string name="viewing_sync_cloud_info">Sync now sends queued updates and refreshes Continue Watching for your Main profile. Progress recorded in local-only mode stays on this TV.</string>
+    <string name="viewing_sync_now">Sync now</string>
+    <string name="viewing_sync_working">Syncing…</string>
+    <string name="viewing_sync_success">Main profile refreshed.</string>
+    <string name="viewing_sync_partial">Main profile refreshed. Review the status below.</string>
+    <string name="viewing_sync_unavailable">Couldn’t sync with Noiro cloud. Your saved viewing progress is still available on this TV.</string>
+    <string name="viewing_sync_stremio_connect">Connect Stremio with QR code</string>
+    <string name="viewing_sync_stremio_manage">Manage Stremio account</string>
+    <string name="viewing_sync_manage_cloud">Manage Noiro cloud</string>
+    <string name="viewing_sync_check">Check sync status</string>
+    <string name="viewing_sync_checking">Checking…</string>
+    <string name="viewing_sync_checked">Main profile checked. No playback updates were sent.</string>
+    <string name="viewing_sync_check_unavailable">Couldn’t check Noiro cloud.</string>
+    <string name="viewing_sync_source_available">Available</string>
+    <string name="viewing_sync_source_not_connected">Not connected</string>
+    <string name="viewing_sync_source_disabled">Disabled</string>
+    <string name="viewing_sync_source_reconnect">Reconnect required</string>
+    <string name="viewing_sync_source_unavailable">Unavailable</string>
+    <string name="viewing_sync_source_unknown">Status unknown</string>
+    <string name="viewing_sync_pending_count">Queued updates on this TV: %1$d</string>
+    <string name="viewing_sync_upload_unconfirmed">Upload confirmation unavailable.</string>
+</resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_account_title">Noiro-Konto</string>
+    <string name="native_account_signin_help">Melde dich mit der E-Mail-Adresse und dem Passwort deines bestehenden Noiro-Kontos an.</string>
+    <string name="native_account_email">E-Mail-Adresse</string>
+    <string name="native_account_password">Passwort</string>
+    <string name="native_account_signin">Anmelden</string>
+    <string name="native_account_connecting">Verbindung wird hergestellt…</string>
+    <string name="native_account_connected">Dein Noiro-Konto ist auf diesem Fernseher verbunden.</string>
+    <string name="native_account_unavailable">Die Anmeldung bei Noiro ist derzeit nicht verfügbar. Bitte versuche es später erneut.</string>
+    <string name="native_account_invalid_input">Gib eine gültige E-Mail-Adresse und ein Passwort mit mindestens 10 Zeichen ein.</string>
+    <string name="native_account_invalid_credentials">Die Anmeldung mit diesen Daten ist nicht möglich. Überprüfe deine Noiro-E-Mail-Adresse und dein Passwort.</string>
+    <string name="native_account_rate_limited">Zu viele Versuche. Bitte warte einige Minuten, bevor du es erneut versuchst.</string>
+    <string name="native_account_session_expired">Deine Noiro-Sitzung wurde beendet. Melde dich erneut an, um die Verbindung wiederherzustellen.</string>
+    <string name="native_account_storage_failed">Die Kontoänderung konnte auf diesem Fernseher nicht sicher gespeichert werden. Bitte versuche es erneut.</string>
+    <string name="native_account_retry">Erneut versuchen</string>
+    <string name="native_account_refresh">Konto aktualisieren</string>
+    <string name="native_account_signout">Auf diesem Fernseher abmelden</string>
+    <string name="native_account_signout_help">Von deinem Noiro-Konto auf diesem Fernseher abmelden? Deine separate Stremio-Verbindung bleibt bestehen.</string>
+    <string name="native_account_signing_out">Abmeldung läuft…</string>
+    <string name="native_account_signed_out">Du bist auf diesem Fernseher von Noiro abgemeldet.</string>
+    <string name="native_account_local_signout">Auf diesem Fernseher abgemeldet. Der Server konnte den Widerruf dieser Sitzung nicht bestätigen.</string>
+    <string name="native_account_stremio">Stremio-Verbindung verwalten</string>
+    <string name="native_account_back">Zurück</string>
+</resources>

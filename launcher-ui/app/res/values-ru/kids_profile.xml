@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kids_title">Noiro Kids</string>
+    <string name="kids_manage">Детский профиль</string>
+    <string name="kids_manage_help">Noiro Kids показывает только фильмы и серии, которые вы разрешили на этом телевизоре.</string>
+    <string name="kids_empty">Для этого профиля пока ничего не разрешено.</string>
+    <string name="kids_enter">Открыть Noiro Kids</string>
+    <string name="kids_leave">Выйти из Noiro Kids</string>
+    <string name="kids_leave_help">Введите родительский PIN-код, чтобы вернуться в Noiro.</string>
+    <string name="kids_set_pin">Установить родительский PIN-код</string>
+    <string name="kids_change_pin">Изменить родительский PIN-код</string>
+    <string name="kids_pin_rule">Используйте от 4 до 8 цифр.</string>
+    <string name="kids_new_pin">Новый PIN-код</string>
+    <string name="kids_enter_pin">Родительский PIN-код</string>
+    <string name="kids_repeat_pin">Повторите новый PIN-код</string>
+    <string name="kids_confirm">Подтвердить</string>
+    <string name="kids_back">Назад</string>
+    <string name="kids_approve_help">Откройте источники фильма или серии и выберите Параметры → Разрешить в детском профиле.</string>
+    <string name="kids_approve_title">Разрешить в детском профиле</string>
+    <string name="kids_approved">Добавлено в Noiro Kids.</string>
+    <string name="kids_invalid_entry">Невозможно добавить в Noiro Kids.</string>
+    <string name="kids_list_full">Достигнут лимит фильмов и серий в Noiro Kids.</string>
+    <string name="kids_remove_title">Удалить из Noiro Kids</string>
+    <string name="kids_remove_profile">Удалить детский профиль</string>
+    <string name="kids_remove_confirm">PIN-код и список разрешённых фильмов и серий будут удалены с этого телевизора.</string>
+    <string name="kids_invalid_pin">Введите PIN-код из 4–8 цифр.</string>
+    <string name="kids_wrong_pin">Неверный PIN-код.</string>
+    <string name="kids_pin_mismatch">Новые PIN-коды не совпадают.</string>
+    <string name="kids_wait">Повторите попытку через %1$d сек.</string>
+    <string name="kids_storage_unavailable">Не удалось проверить детский профиль на этом телевизоре.</string>
+    <string name="kids_loading">Поиск источника…</string>
+    <string name="kids_requires_stremio">Взрослому нужно подключить Stremio, чтобы начать просмотр.</string>
+    <string name="kids_no_sources">Ни один источник не поддерживает воспроизведение в Noiro Kids.</string>
+    <string name="kids_source_number">Источник %1$d</string>
+</resources>

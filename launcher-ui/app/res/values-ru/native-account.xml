@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_account_title">Аккаунт Noiro</string>
+    <string name="native_account_signin_help">Войдите с электронной почтой и паролем вашего существующего аккаунта Noiro.</string>
+    <string name="native_account_email">Электронная почта</string>
+    <string name="native_account_password">Пароль</string>
+    <string name="native_account_signin">Войти</string>
+    <string name="native_account_connecting">Подключение…</string>
+    <string name="native_account_connected">Ваш аккаунт Noiro подключён на этом телевизоре.</string>
+    <string name="native_account_unavailable">Вход в Noiro сейчас недоступен. Попробуйте позже.</string>
+    <string name="native_account_invalid_input">Введите действительный адрес электронной почты и пароль длиной не менее 10 символов.</string>
+    <string name="native_account_invalid_credentials">Не удалось войти с этими данными. Проверьте электронную почту и пароль вашего аккаунта Noiro.</string>
+    <string name="native_account_rate_limited">Слишком много попыток. Подождите несколько минут и попробуйте снова.</string>
+    <string name="native_account_session_expired">Ваш сеанс Noiro завершён. Войдите снова, чтобы восстановить подключение.</string>
+    <string name="native_account_storage_failed">Не удалось безопасно сохранить изменение аккаунта на этом телевизоре. Попробуйте снова.</string>
+    <string name="native_account_retry">Повторить</string>
+    <string name="native_account_refresh">Обновить аккаунт</string>
+    <string name="native_account_signout">Выйти на этом телевизоре</string>
+    <string name="native_account_signout_help">Выйти из аккаунта Noiro на этом телевизоре? Отдельное подключение к Stremio останется активным.</string>
+    <string name="native_account_signing_out">Выход…</string>
+    <string name="native_account_signed_out">Вы вышли из Noiro на этом телевизоре.</string>
+    <string name="native_account_local_signout">Вы вышли на этом телевизоре. Сервер не смог подтвердить отзыв этого сеанса.</string>
+    <string name="native_account_stremio">Управление подключением к Stremio</string>
+    <string name="native_account_back">Назад</string>
+</resources>

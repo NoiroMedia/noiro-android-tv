@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="noiro_privacy_title">Gizlilik politikası</string>
+    <string name="noiro_privacy_summary">Android TV için Noiro, katalog ve arama isteklerini kullandığı meta veri hizmetlerine gönderir. Stremio veya Plex hesabınızı bağlarsanız Noiro bu bağlantıyı kullanarak erişebildiğiniz kaynakları yükler ve oynatır.\n\nİzleme listeleri, izleyici profilleri ve izleme ilerlemesi bu TV’de saklanabilir. İsteğe bağlı Noiro bulut özellikleri bağlı hesabınızı kullanır. Altyazı çevirisi, altyazı metnini ve seçilen dilleri Noiro’ya gönderir.\n\nGizlilikle ilgili sorularınız için Noiro Destek ile iletişime geçin.</string>
+</resources>

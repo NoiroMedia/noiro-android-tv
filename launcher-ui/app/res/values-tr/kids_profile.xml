@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kids_title">Noiro Kids</string>
+    <string name="kids_manage">Çocuk profili</string>
+    <string name="kids_manage_help">Noiro Kids yalnızca bu TV’de onayladığınız filmleri ve bölümleri gösterir.</string>
+    <string name="kids_empty">Bu profil için henüz içerik onaylanmadı.</string>
+    <string name="kids_enter">Noiro Kids’i aç</string>
+    <string name="kids_leave">Noiro Kids’ten çık</string>
+    <string name="kids_leave_help">Noiro’ya dönmek için ebeveyn PIN’ini girin.</string>
+    <string name="kids_set_pin">Ebeveyn PIN’i oluştur</string>
+    <string name="kids_change_pin">Ebeveyn PIN’ini değiştir</string>
+    <string name="kids_pin_rule">4 ila 8 rakam kullanın.</string>
+    <string name="kids_new_pin">Yeni PIN</string>
+    <string name="kids_enter_pin">Ebeveyn PIN’i</string>
+    <string name="kids_repeat_pin">Yeni PIN’i tekrar girin</string>
+    <string name="kids_confirm">Onayla</string>
+    <string name="kids_back">Geri</string>
+    <string name="kids_approve_help">Filmin veya bölümün Kaynaklar ekranını açın ve Seçenekler → Çocuk profili için onayla seçeneğini seçin.</string>
+    <string name="kids_approve_title">Çocuk profili için onayla</string>
+    <string name="kids_approved">Noiro Kids’e eklendi.</string>
+    <string name="kids_invalid_entry">Bu içerik Noiro Kids’e eklenemiyor.</string>
+    <string name="kids_list_full">Noiro Kids içerik sınırına ulaştı.</string>
+    <string name="kids_remove_title">Noiro Kids’ten kaldır</string>
+    <string name="kids_remove_profile">Çocuk profilini kaldır</string>
+    <string name="kids_remove_confirm">PIN ve onaylanan içerikler bu TV’den kaldırılır.</string>
+    <string name="kids_invalid_pin">4 ila 8 rakamdan oluşan bir PIN girin.</string>
+    <string name="kids_wrong_pin">PIN yanlış.</string>
+    <string name="kids_pin_mismatch">Yeni PIN’ler eşleşmiyor.</string>
+    <string name="kids_wait">%1$d saniye sonra tekrar deneyin.</string>
+    <string name="kids_storage_unavailable">Bu TV’deki çocuk profili doğrulanamadı.</string>
+    <string name="kids_loading">Bu içerik için kaynak aranıyor…</string>
+    <string name="kids_requires_stremio">Bu içeriği oynatmak için bir ebeveynin Stremio’yu bağlaması gerekiyor.</string>
+    <string name="kids_no_sources">Bu içerik Noiro Kids’te hiçbir kaynaktan oynatılamıyor.</string>
+    <string name="kids_source_number">Kaynak %1$d</string>
+</resources>

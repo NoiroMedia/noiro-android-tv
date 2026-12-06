@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="licenses_title">Lisanslar ve Katkıda Bulunanlar</string>
+    <string name="justwatch_attribution">Yayın hizmetlerindeki erişilebilirlik bilgileri JustWatch tarafından sağlanmaktadır.</string>
     <string name="licenses_hint">Kaydırmak için Yukarı/Aşağı · Dönmek için Geri</string>
     <string name="tmdb_setup_title">TMDB kurulumu</string>
     <string name="home_setup_title">Ana ekran kurulumu</string>
@@ -10,4 +11,10 @@
     <string name="home_good_evening">İyi akşamlar</string>
     <string name="where_to_watch_title">Nerede izlenir</string>
     <string name="login_supporter_required">Aktif bir Noiro Supporter üyeliği gereklidir. Üyeliğinizi noiro.tv üzerinden yönetin, ardından Yeniden dene seçeneğini seçin.</string>
+    <string name="episode_mark_watched">İzlendi olarak işaretle</string>
+    <string name="episode_mark_unwatched">İzlenmedi olarak işaretle</string>
+    <string name="episode_watch_save_failed">İzlenme durumu bu TV’de kaydedilemedi.</string>
+    <string name="episode_watch_sync_queued">Bu TV’ye kaydedildi. WeTrakr eşitlemesi sırada.</string>
+    <string name="episode_watch_sync_disconnected">Bu TV’ye kaydedildi. Eşitlemek için WeTrakr’ı bağla.</string>
+    <string name="episode_watch_sync_queue_failed">Bu TV’ye kaydedildi. WeTrakr eşitlemesi sıraya alınamadı.</string>
 </resources>

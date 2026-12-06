@@ -18,6 +18,25 @@ def java_tool(name):
 
 class EmbeddedSubtitleIndexTests(unittest.TestCase):
     @unittest.skipUnless(java_tool("javac"), "Java compiler unavailable")
+    def test_only_matching_video_hash_can_autoselect_external_subtitle(self):
+        with tempfile.TemporaryDirectory() as directory:
+            harness = Path(directory) / "Check.java"
+            harness.write_text("""package tv.noiro.launcher;
+class Check {
+    public static void main(String[] args) {
+        String hash = "abcdef0102030405";
+        if (!SubtitleReleaseMatch.sameVideo(hash, hash.toUpperCase(java.util.Locale.ROOT)))
+            throw new AssertionError("same video");
+        for (String other : new String[]{"", null, "abcdef0102030406", "Croatian"})
+            if (SubtitleReleaseMatch.sameVideo(hash, other)) throw new AssertionError("different cut");
+        if (SubtitleReleaseMatch.sameVideo("", "") || SubtitleReleaseMatch.sameVideo("0000000000000000", "0000000000000000"))
+            throw new AssertionError("missing hash");
+    }
+}""")
+            subprocess.run([java_tool("javac"), "-d", directory, str(SOURCE / "SubtitleReleaseMatch.java"), str(harness)], check=True)
+            subprocess.run([java_tool("java"), "-cp", directory, "tv.noiro.launcher.Check"], check=True)
+
+    @unittest.skipUnless(java_tool("javac"), "Java compiler unavailable")
     def test_first_window_partial_index_and_cache_reuse(self):
         stub = """package tv.noiro.launcher;
 import java.util.List;
@@ -91,6 +110,10 @@ public final class MatroskaWindowHarness {
         System.out.printf("indexed first window after %d mocked Range requests, entire track after %d%n",
                 previewRanges.get(0), ranges.get());
 
+        result = MatroskaSubtitleIndex.read(new RangeReader(complete, ranges), () -> new RangeReader(complete, ranges),
+                "hr", PLAYHEAD_MS, (timing,count,kind) -> CompletableFuture.completedFuture(null), null, value -> {});
+        check(result.cues.size() == CUE_COUNT && result.cues.get(0).start == 0
+                && result.cues.get(CUE_COUNT-1).start == 159_000, "single complete track even when playback resumes");
         byte[] partial = fixture(false);
         windows.clear();
         result = MatroskaSubtitleIndex.read(new RangeReader(partial, new AtomicInteger()),
@@ -99,6 +122,17 @@ public final class MatroskaWindowHarness {
                 preview -> windows.add(preview.cues), progress -> {});
         check(result == null && windows.size() == 1 && windows.get(0).get(0).start == 62_000,
                 "index without frame count gives a preview without claiming completeness");
+
+        List<TimedSubtitles.Cue> ready = Arrays.asList(new TimedSubtitles.Cue(0, 500, "saved"));
+        result = MatroskaSubtitleIndex.read(new RangeReader(complete, new AtomicInteger()), null, "hr", 0,
+                (timing, count, kind) -> CompletableFuture.completedFuture(ready), null, null, true);
+        check(result != null && result.translated && result.cues == ready, "reopen restores matching saved track");
+        result = MatroskaSubtitleIndex.read(new RangeReader(complete, new AtomicInteger()), null, "hr", 0,
+                (timing, count, kind) -> CompletableFuture.completedFuture(null), null, null, true);
+        check(result == null, "cache miss skips all subtitle extraction");
+        result = MatroskaSubtitleIndex.read(new RangeReader(partial, new AtomicInteger()), null, "hr", 0,
+                (timing, count, kind) -> { throw new AssertionError("cannot match incomplete timings"); }, null, null, true);
+        check(result == null, "partial index skips extraction on reopen");
 
         AtomicInteger sampleReaders = new AtomicInteger();
         List<TimedSubtitles.Cue> stored = Arrays.asList(new TimedSubtitles.Cue(0, 500, "saved"));

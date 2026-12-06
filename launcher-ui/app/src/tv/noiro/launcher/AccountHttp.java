@@ -52,15 +52,28 @@ final class AccountHttp {
                     if(target.getPath().endsWith("/player-state")&&status==409)throw new Failure("revision_conflict");
                     if(target.getPath().endsWith("/player-state")&&data.optString("error").equals("account_binding_changed"))throw new Failure("account_binding_changed");
                     String error = data.optString("error");
+                    if (target.getPath().endsWith("/plex-catalogs") && "trailer_unavailable".equals(error))
+                        throw new Failure(error);
                     if (target.getPath().endsWith("/launcher-subtitles")) {
                         if (java.util.Arrays.asList("subtitle_job_not_found", "subtitle_source_not_found",
                                 "invalid_source_subtitle", "subtitle_source_unavailable", "subtitle_source_too_large",
                                 "umbrel_queue_full", "umbrel_translation_failed", "translation_unavailable").contains(error))
                             throw new Failure(error);
                     }
+                    if (target.getPath().endsWith("/launcher-episode-watched") && java.util.Arrays.asList(
+                            "wetrakr_connect_required", "wetrakr_episode_not_found", "wetrakr_unconfirmed",
+                            "wetrakr_write_forbidden", "invalid_episodes", "wetrakr_unavailable").contains(error))
+                        throw new Failure(error);
+                    if (target.getPath().matches("/api/stremio-for-kodi/v1/studio-profiles(?:/sync)?") && java.util.Arrays.asList(
+                            "studio_not_enabled", "account_mismatch", "account_binding_changed", "viewer_profiles_changed",
+                            "profile_deleted", "profile_name_in_use", "profile_limit", "invalid_profile", "invalid_avatar").contains(error))
+                        throw new Failure(error);
                     if (status == 404) throw new Failure("server_update_required");
                     if (error.equals("supporter_required") || data.optString("reason").equals("supporter_required")) throw new Failure("supporter_required");
-                    if (error.equals("account_link_required") || error.equals("account_unavailable") || error.equals("tmdb_reconnect_required") || error.equals("provider_login_required") || error.equals("provider_rate_limited") || error.equals("provider_unavailable"))
+                    if (error.equals("account_link_required") || error.equals("linked_account_required")
+                            || error.equals("account_unavailable") || error.equals("tmdb_reconnect_required")
+                            || error.equals("provider_login_required") || error.equals("provider_rate_limited")
+                            || error.equals("provider_unavailable"))
                         throw new Failure(error);
                 }
                 if (status == 401) throw new Failure("authentication_required");

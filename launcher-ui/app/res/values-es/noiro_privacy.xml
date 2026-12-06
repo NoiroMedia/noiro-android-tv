@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="noiro_privacy_title">Política de privacidad</string>
+    <string name="noiro_privacy_summary">Noiro para Android TV envía las consultas de catálogo y búsqueda a los servicios de metadatos que utiliza. Si vinculas Stremio o Plex, Noiro usa la conexión para cargar y reproducir tus fuentes disponibles.\n\nLas listas, los perfiles de usuario y el progreso de reproducción pueden guardarse en este televisor. Las funciones opcionales de la nube de Noiro usan tu cuenta vinculada. La traducción de subtítulos envía el texto de los subtítulos y los idiomas seleccionados a Noiro.\n\nSi tienes preguntas sobre privacidad, contacta con el servicio de asistencia de Noiro.</string>
+</resources>

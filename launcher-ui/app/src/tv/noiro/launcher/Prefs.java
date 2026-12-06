@@ -94,6 +94,15 @@ final class Prefs {
 
     static void setTheme(String v) { put("theme", v); }
 
+    static NoiroTheme noiroTheme() {
+        return app != null && AppIdentity.appFirst(app)
+                ? NoiroTheme.read(sp().getString("noiro_app_theme", "")) : NoiroTheme.CLASSIC;
+    }
+
+    static void setNoiroTheme(NoiroTheme theme) {
+        if (app != null && AppIdentity.appFirst(app) && theme != noiroTheme()) put("noiro_app_theme", theme.id);
+    }
+
     /** "picks" (default, cinematic TMDB photos), "matrix" (digital rain) or "aurora" (clock over sky). */
     static String screensaverStyle() {
         String v = sp().getString("screensaver_style", "picks");

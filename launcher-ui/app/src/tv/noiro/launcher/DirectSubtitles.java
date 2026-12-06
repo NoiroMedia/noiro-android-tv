@@ -7,12 +7,14 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 final class DirectSubtitles {
     private static final String URL = "https://noiro.tv/api/stremio-for-kodi/v1/launcher-subtitles";
-    static List<String> targets(AccountState account) throws Exception {
-        JSONArray response = NoiroAccount.subtitleRequest(URL, null, account).getJSONArray("targets");
+    private static final int STATUS_RETRIES = 2;
+    static List<String> targets(AccountState account, BooleanSupplier permitted) throws Exception {
+        JSONArray response = NoiroAccount.subtitleRequest(URL, null, account, permitted).getJSONArray("targets");
         List<String> options = new ArrayList<>();
         for (int i = 0; i < response.length(); i++) {
             String target = SubtitleSelection.normalize(response.getString(i));
@@ -54,10 +56,10 @@ final class DirectSubtitles {
     }
 
     static List<TimedSubtitles.Cue> cached(AccountState account, String video, String target, String timing,
-                                          int cueCount, String kind) throws Exception {
+                                          int cueCount, String kind, BooleanSupplier permitted) throws Exception {
         JSONObject response = NoiroAccount.subtitleRequest(URL, new JSONObject().put("mode", "cache")
                 .put("video", video).put("target", target).put("timing", timing)
-                .put("cueCount", cueCount).put("timingKind", kind), account);
+                .put("cueCount", cueCount).put("timingKind", kind), account, permitted);
         String job = response.optString("job");
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
         while (!Thread.currentThread().isInterrupted()) {
@@ -69,38 +71,50 @@ final class DirectSubtitles {
             if (!state.equals("queued") && !state.equals("running")) return null;
             if (!job.matches("[a-f0-9]{64}\\.[a-f0-9]{64}") || System.nanoTime() >= deadline) return null;
             Thread.sleep(1_100);
-            response = NoiroAccount.subtitleRequest(URL + "?job=" + job, null, account);
+            response = NoiroAccount.subtitleRequest(URL + "?job=" + job, null, account, permitted);
         }
         return null;
     }
 
     static List<TimedSubtitles.Cue> translate(AccountState account, String video, String sourceSrt, String sourceLanguage, String target,
-                                               Consumer<String> progress) throws Exception {
-        return translate(account, video, sourceSrt, sourceLanguage, target, progress, null);
+                                               BooleanSupplier permitted, Consumer<String> progress,
+                                               Consumer<List<TimedSubtitles.Cue>> partial) throws Exception {
+        return translate(account, video, sourceSrt, sourceLanguage, target, permitted, progress, partial,
+                TimeUnit.MINUTES.toNanos(12), false);
     }
 
-    static List<TimedSubtitles.Cue> translate(AccountState account, String video, String sourceSrt, String sourceLanguage, String target,
-                                               Consumer<String> progress, Consumer<List<TimedSubtitles.Cue>> partial) throws Exception {
-        checkInterrupted();
-        List<TimedSubtitles.Cue> source = partial == null ? null : TimedSubtitles.parse(sourceSrt);
+    static List<TimedSubtitles.Cue> translatePreview(AccountState account, String video, String sourceSrt, String sourceLanguage,
+                                                     String target, BooleanSupplier permitted,
+                                                     Consumer<List<TimedSubtitles.Cue>> partial) throws Exception {
+        return translate(account, video, sourceSrt, sourceLanguage, target, permitted, progress -> {}, partial,
+                TimeUnit.SECONDS.toNanos(35), true);
+    }
+
+    private static List<TimedSubtitles.Cue> translate(AccountState account, String video, String sourceSrt, String sourceLanguage,
+                                                     String target, BooleanSupplier permitted, Consumer<String> progress,
+                                                     Consumer<List<TimedSubtitles.Cue>> partial, long waitNanos,
+                                                     boolean preview) throws Exception {
+        checkTransfer(permitted);
+        long deadline = System.nanoTime() + waitNanos;
+        List<TimedSubtitles.Cue> source = TimedSubtitles.parse(sourceSrt);
         JSONObject start = NoiroAccount.subtitleRequest(URL, new JSONObject().put("video", video)
-                .put("srt", sourceSrt).put("sourceLanguage", sourceLanguage).put("target", target), account);
+                .put("srt", sourceSrt).put("sourceLanguage", sourceLanguage).put("target", target), account, permitted);
         String job = start.getString("job");
         if (!job.matches("[a-f0-9]{64}\\.[a-f0-9]{64}")) throw new AccountHttp.Failure("invalid_subtitle_job");
         String statusUrl = URL + "?job=" + job + (partial == null ? "" : "&partial=1");
-        long deadline = System.nanoTime() + TimeUnit.MINUTES.toNanos(12);
         long pollDelayMs = 1_500;
-        checkInterrupted();
+        checkTransfer(permitted);
         JSONObject status = start.has("srt") && "complete".equals(start.optString("state"))
-                ? start : NoiroAccount.subtitleRequest(statusUrl, null, account);
+                ? start : readStatus(statusUrl, account, deadline, permitted);
         String lastPartial = "";
         List<TimedSubtitles.Cue> displayed = Collections.emptyList();
         for (;;) {
-            checkInterrupted();
+            checkTransfer(permitted);
             String state = status.getString("state");
             if (state.equals("complete")) {
                 List<TimedSubtitles.Cue> cues = TimedSubtitles.parse(status.getString("srt"));
-                if (cues.isEmpty()) throw new AccountHttp.Failure("invalid_source_subtitle");
+                if (cues.isEmpty() || cues.size() != source.size() || !matchesSourceTimings(source, cues))
+                    throw new AccountHttp.Failure("invalid_source_subtitle");
                 return cues;
             }
             if (!state.equals("queued") && !state.equals("running"))
@@ -111,8 +125,9 @@ final class DirectSubtitles {
                     lastPartial = raw;
                     List<TimedSubtitles.Cue> cues = parsePartial(raw);
                     if (!cues.isEmpty() && matchesSourceTimings(source, cues) && matchesSourceTimings(cues, displayed)) {
-                        checkInterrupted();
+                        checkTransfer(permitted);
                         partial.accept(cues);
+                        if (!preview && cues.size() > displayed.size()) deadline = System.nanoTime() + waitNanos;
                         displayed = cues;
                     }
                 }
@@ -124,12 +139,37 @@ final class DirectSubtitles {
             if (System.nanoTime() >= deadline) throw new AccountHttp.Failure("translation_pending");
             Thread.sleep(pollDelayMs);
             pollDelayMs = partial == null ? 4_000 : 3_500;
-            status = NoiroAccount.subtitleRequest(statusUrl, null, account);
+            status = readStatus(statusUrl, account, deadline, permitted);
         }
     }
 
-    private static void checkInterrupted() throws InterruptedException {
-        if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
+    /** A status GET can safely retry without resubmitting a translation. */
+    private static JSONObject readStatus(String url, AccountState account, long deadline, BooleanSupplier permitted) throws Exception {
+        for (int attempt = 0; ; attempt++) {
+            checkTransfer(permitted);
+            try {
+                return NoiroAccount.subtitleRequest(url, null, account, permitted);
+            } catch (AccountHttp.Failure failure) {
+                checkTransfer(permitted);
+                boolean busy = isBusy(failure);
+                boolean transientFailure = busy || "service_unavailable".equals(failure.code)
+                        || "subtitle_source_unavailable".equals(failure.code);
+                long delay = (busy ? 3_000L : 1_000L) * (attempt + 1);
+                if (!transientFailure || attempt >= STATUS_RETRIES
+                        || deadline - System.nanoTime() <= TimeUnit.MILLISECONDS.toNanos(delay)) throw failure;
+                Thread.sleep(delay);
+            }
+        }
+    }
+
+    static boolean isBusy(Exception failure) {
+        if (!(failure instanceof AccountHttp.Failure)) return false;
+        String code = ((AccountHttp.Failure) failure).code;
+        return "rate_limited".equals(code) || "umbrel_queue_full".equals(code);
+    }
+
+    private static void checkTransfer(BooleanSupplier permitted) throws InterruptedException {
+        if (Thread.currentThread().isInterrupted() || !permitted.getAsBoolean()) throw new InterruptedException();
     }
 
     private static List<TimedSubtitles.Cue> parsePartial(String srt) {

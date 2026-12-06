@@ -52,7 +52,7 @@ final class AccountHttp {
 }
 ''',
             'tv/noiro/launcher/AppIdentity.java': '''package tv.noiro.launcher;
-final class AppIdentity {static boolean free;static boolean standalone(android.content.Context context){return free;}}
+final class AppIdentity {static boolean free;static boolean standalone(android.content.Context context){return free;}static boolean appFirst(android.content.Context context){return false;}static String versionName(android.content.Context context){return "1.8.63";}}
 ''',
             'tv/noiro/launcher/WatchProgress.java': '''package tv.noiro.launcher;
 final class WatchProgress {static void clear(){}}
@@ -125,7 +125,7 @@ public class AccessHarness {
     check(!NoiroAccount.beginRefresh()&&!NoiroAccount.beginAccessRefresh());
     int requests=AccountHttp.calls;
     for(Attempt feature:new Attempt[]{()->NoiroAccount.updateToken(local),()->NoiroAccount.progress(null,local),
-        ()->NoiroAccount.subtitleRequest("https://noiro.tv/api/subtitles",null,local),
+        ()->NoiroAccount.subtitleRequest("https://noiro.tv/api/subtitles",null,local,()->true),
         ()->NoiroAccount.playerState("",null,local),()->NoiroAccount.ratings("movie",1)}){
       try{feature.run();throw new AssertionError("Free session acquired hosted access");}
       catch(AccountHttp.Failure expected){check(expected.code.equals("supporter_required"));}

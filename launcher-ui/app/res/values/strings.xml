@@ -3,6 +3,10 @@
     <string name="app_name">Noiro</string>
     <string name="remote_key_service">Lets the app buttons on the remote (Netflix, YouTube, Prime Video, TCL Channel) open the apps you picked in Noiro, from any app. It only reads those buttons.</string>
     <string name="licenses_title">Licenses &amp; Credits</string>
+    <string name="tmdb_attribution" translatable="false">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
+    <string name="justwatch_attribution">Streaming availability data provided by JustWatch.</string>
+    <string name="justwatch_section_title" translatable="false">%1$s · JustWatch</string>
+    <string name="play_review_media_attribution" translatable="false">Coffee Run (2020) — (CC) Blender Foundation | studio.blender.org\nhttps://studio.blender.org/projects/coffee-run/pages/licensing/\nhttps://creativecommons.org/licenses/by/4.0/\n\nSintel trailer (2010) — © Blender Foundation | www.sintel.org\nhttps://durian.blender.org/sharing/\nhttps://creativecommons.org/licenses/by/3.0/\n\nhttps://noiro.tv/review/stremio/manifest.json</string>
     <string name="licenses_hint">Up/Down to scroll · Back to return</string>
     <string name="tmdb_setup_title">TMDB setup</string>
     <string name="tmdb_setup_help">Add your TMDB API key (v3) or API Read Access Token to load films, series and streaming services. Get it from themoviedb.org/settings/api. This is separate from connecting a TMDB account. Changing the key disconnects that account on this TV.</string>
@@ -83,4 +87,10 @@
     <string name="home_good_afternoon">Good afternoon</string>
     <string name="home_good_evening">Good evening</string>
     <string name="where_to_watch_title">Where to watch</string>
+    <string name="episode_mark_watched">Mark as watched</string>
+    <string name="episode_mark_unwatched">Mark as unwatched</string>
+    <string name="episode_watch_save_failed">Could not save the watch status on this TV.</string>
+    <string name="episode_watch_sync_queued">Saved on this TV. WeTrakr sync queued.</string>
+    <string name="episode_watch_sync_disconnected">Saved on this TV. Connect WeTrakr to sync.</string>
+    <string name="episode_watch_sync_queue_failed">Saved on this TV. Could not queue WeTrakr sync.</string>
 </resources>

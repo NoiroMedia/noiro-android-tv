@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="noiro_app_theme_title">App-Design</string>
+    <string name="noiro_app_theme_classic">Klassisch</string>
+    <string name="noiro_app_theme_ocean">Ozean</string>
+    <string name="noiro_app_theme_amber">Bernstein</string>
+</resources>

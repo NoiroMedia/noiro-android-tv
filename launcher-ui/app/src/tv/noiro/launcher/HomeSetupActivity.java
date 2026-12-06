@@ -34,6 +34,7 @@ public class HomeSetupActivity extends Activity {
     private String text(int id) { return Ui.string(this, id); }
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        if (KidsMode.blockAdultScreen(this)) return;
         if (AppIdentity.standalone(this)) { finish(); return; }
         Ui.init(this);
         records = new HomeRecordStore(this);

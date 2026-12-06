@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="licenses_title">Lizenzen und Danksagungen</string>
+    <string name="justwatch_attribution">Daten zur Streaming-Verfügbarkeit von JustWatch.</string>
     <string name="licenses_hint">Auf/Ab zum Scrollen · Zurück zum Schließen</string>
     <string name="tmdb_setup_title">TMDB einrichten</string>
     <string name="home_setup_title">Startbildschirm einrichten</string>
@@ -10,4 +11,10 @@
     <string name="home_good_evening">Guten Abend</string>
     <string name="where_to_watch_title">Wo ansehen</string>
     <string name="login_supporter_required">Eine aktive Noiro Supporter-Mitgliedschaft ist erforderlich. Verwalte deine Mitgliedschaft auf noiro.tv und wähle dann Erneut versuchen.</string>
+    <string name="episode_mark_watched">Als angesehen markieren</string>
+    <string name="episode_mark_unwatched">Als ungesehen markieren</string>
+    <string name="episode_watch_save_failed">Der Status konnte auf diesem Fernseher nicht gespeichert werden.</string>
+    <string name="episode_watch_sync_queued">Auf diesem Fernseher gespeichert. Synchronisierung mit WeTrakr ausstehend.</string>
+    <string name="episode_watch_sync_disconnected">Auf diesem Fernseher gespeichert. Verbinde WeTrakr zur Synchronisierung.</string>
+    <string name="episode_watch_sync_queue_failed">Auf diesem Fernseher gespeichert. Synchronisierung mit WeTrakr konnte nicht eingeplant werden.</string>
 </resources>

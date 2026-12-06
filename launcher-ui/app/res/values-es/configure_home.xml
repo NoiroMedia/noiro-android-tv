@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="configure_home_title">Configurar inicio</string>
+    <string name="configure_home_help">Organiza los catálogos y las colecciones de inicio de tus perfiles de Noiro.</string>
+    <string name="configure_home_reload">Recargar</string>
+    <string name="configure_home_load_failed">No se pudo cargar el editor. Pulsa Recargar para volver a intentarlo.</string>
+    <string name="configure_home_webview_unavailable">El editor de inicio no está disponible en este televisor.</string>
+    <string name="configure_home_exit_title">¿Salir de la configuración de inicio?</string>
+    <string name="configure_home_exit_message">Guarda o aplica los cambios antes de salir.</string>
+    <string name="configure_home_leave">Salir</string>
+    <string name="configure_home_open_external">Abrir este enlace en tu móvil</string>
+    <string name="configure_home_qr_code">Código QR de este enlace</string>
+    <string name="configure_home_export_failed">No se pudo exportar el archivo.</string>
+    <string name="configure_home_pointer">Puntero de TV</string>
+    <string name="configure_home_pointer_on">Puntero activo</string>
+    <string name="configure_home_pointer_help">Mueve el puntero con las flechas. Pulsa OK para elegir o Menú para volver.</string>
+    <string name="configure_home_done">Hecho</string>
+    <string name="configure_home_import_failed">El selector de archivos no está disponible en este televisor.</string>
+    <string name="configure_home_update_required">Vuelve a abrir «Configurar inicio» después de cambiar de cuenta en el televisor.</string>
+    <string name="configure_home_sign_in">Conectar Stremio</string>
+    <string name="configure_home_sign_in_required">Conecta la cuenta de Stremio que usas con Noiro para abrir el editor.</string>
+</resources>

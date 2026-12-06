@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subtitle_transfer_title">Разрешить передачу данных субтитров Noiro?</string>
+    <string name="subtitle_transfer_message">Для перевода Noiro и используемый сервис получают текст субтитров, идентификатор фильма или серии и выбранные языки. При поиске через дополнение Noiro Subtitles также могут передаваться имя, размер или хеш исходного файла. Во время воспроизведения можно отправить хеш временных меток и число блоков для поиска сохранённого перевода на предпочитаемом языке.</string>
+    <string name="subtitle_transfer_automatic_detail">Автоперевод с ИИ может отправлять эти данные при последующем просмотре, если субтитров на предпочитаемом языке нет.</string>
+    <string name="subtitle_transfer_allow">Разрешить</string>
+    <string name="subtitle_transfer_allow_automatic">Разрешить автоперевод</string>
+    <string name="subtitle_transfer_automatic">Автоперевод с ИИ</string>
+    <string name="subtitle_transfer_setting">Данные субтитров для ИИ</string>
+    <string name="subtitle_transfer_on">Вкл.</string>
+    <string name="subtitle_transfer_off">Выкл.</string>
+    <string name="subtitle_transfer_revoke_message">Отключить передачу данных субтитров для ИИ на этом телевизоре? Встроенные, обычные субтитры из дополнений и сохранённые на устройстве субтитры останутся доступны.</string>
+    <string name="subtitle_transfer_revoke">Отключить разрешение</string>
+</resources>

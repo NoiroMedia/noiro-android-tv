@@ -81,7 +81,7 @@ final class AccountHttp {
   return (JSONObject)reply.body;
  }
 }''',
-            "tv/noiro/launcher/AppIdentity.java": "package tv.noiro.launcher; final class AppIdentity {static boolean free=true;static boolean standalone(android.content.Context c){return free;}}",
+            "tv/noiro/launcher/AppIdentity.java": 'package tv.noiro.launcher; final class AppIdentity {static boolean free=true;static boolean standalone(android.content.Context c){return free;}static boolean appFirst(android.content.Context context){return false;}static String versionName(android.content.Context context){return "1.8.63";}}',
             "tv/noiro/launcher/SessionVault.java": r'''package tv.noiro.launcher;
 final class SessionVault {
  static AccountState saved=AccountState.EMPTY;static boolean failSave;

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_account_title">Noiro Hesabı</string>
+    <string name="native_account_signin_help">Mevcut Noiro hesabınızın e-posta adresi ve parolasıyla giriş yapın.</string>
+    <string name="native_account_email">E-posta</string>
+    <string name="native_account_password">Parola</string>
+    <string name="native_account_signin">Giriş yap</string>
+    <string name="native_account_connecting">Bağlanıyor…</string>
+    <string name="native_account_connected">Noiro hesabınız bu televizyonda bağlı.</string>
+    <string name="native_account_unavailable">Noiro girişi şu anda kullanılamıyor. Lütfen daha sonra tekrar deneyin.</string>
+    <string name="native_account_invalid_input">Geçerli bir e-posta adresi ve en az 10 karakterli bir parola girin.</string>
+    <string name="native_account_invalid_credentials">Bu bilgilerle giriş yapılamadı. Noiro e-posta adresinizi ve parolanızı kontrol edin.</string>
+    <string name="native_account_rate_limited">Çok fazla deneme yapıldı. Tekrar denemeden önce lütfen birkaç dakika bekleyin.</string>
+    <string name="native_account_session_expired">Noiro oturumunuz sona erdi. Yeniden bağlanmak için tekrar giriş yapın.</string>
+    <string name="native_account_storage_failed">Hesap değişikliği bu televizyonda güvenli bir şekilde kaydedilemedi. Lütfen tekrar deneyin.</string>
+    <string name="native_account_retry">Tekrar dene</string>
+    <string name="native_account_refresh">Hesabı yenile</string>
+    <string name="native_account_signout">Bu televizyonda çıkış yap</string>
+    <string name="native_account_signout_help">Bu televizyonda Noiro hesabınızdan çıkış yapılsın mı? Ayrı Stremio bağlantınız açık kalacak.</string>
+    <string name="native_account_signing_out">Çıkış yapılıyor…</string>
+    <string name="native_account_signed_out">Bu televizyonda Noiro hesabınızdan çıkış yaptınız.</string>
+    <string name="native_account_local_signout">Bu televizyonda çıkış yapıldı. Sunucu bu oturumun iptalini doğrulayamadı.</string>
+    <string name="native_account_stremio">Stremio bağlantısını yönet</string>
+    <string name="native_account_back">Geri</string>
+</resources>

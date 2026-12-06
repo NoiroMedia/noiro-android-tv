@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wetrakr_title">WeTrakr</string>
+    <string name="wetrakr_connected">WeTrakr ist auf diesem Fernseher verbunden</string>
+    <string name="wetrakr_disconnected">WeTrakr ist nicht verbunden</string>
+    <string name="wetrakr_help">Erstelle oder verwalte deine WeTrakr-App unter %1$s und gib ihre Client-ID ein.</string>
+    <string name="wetrakr_client_id">Client-ID</string>
+    <string name="wetrakr_connect">WeTrakr verbinden</string>
+    <string name="wetrakr_retry">Synchronisierung erneut versuchen</string>
+    <string name="wetrakr_disconnect">WeTrakr trennen</string>
+    <string name="wetrakr_done">Fertig</string>
+    <string name="wetrakr_pending">Ausstehende Synchronisierung (%1$d)</string>
+    <string name="wetrakr_client_required">Gib deine Client-ID ein.</string>
+    <string name="wetrakr_requesting">Kopplungscode wird angefordert…</string>
+    <string name="wetrakr_storage_failed">Die Verbindung auf diesem Fernseher konnte nicht aktualisiert werden. Versuche es erneut.</string>
+    <string name="wetrakr_unavailable">WeTrakr ist nicht erreichbar. Prüfe deine Internetverbindung und versuche es erneut.</string>
+    <string name="wetrakr_qr">QR-Code zur WeTrakr-Aktivierung</string>
+    <string name="wetrakr_pair_help">Scanne den QR-Code oder öffne diese Adresse auf einem anderen Gerät. Gib den Code ein und bestätige die Verbindung.</string>
+    <string name="wetrakr_code">Aktivierungscode %1$s</string>
+    <string name="wetrakr_waiting">Warten auf Bestätigung…</string>
+    <string name="wetrakr_disconnect_help">WeTrakr von diesem Fernseher trennen?</string>
+    <string name="wetrakr_declined">Die Verbindungsanfrage wurde abgelehnt. Starte den Vorgang erneut, um eine Verbindung herzustellen.</string>
+    <string name="wetrakr_expired">Der Kopplungscode ist abgelaufen. Fordere einen neuen Code an.</string>
+    <string name="wetrakr_invalid_client">WeTrakr hat diese Client-ID nicht erkannt. Prüfe die App-Einstellungen und versuche es erneut.</string>
+</resources>

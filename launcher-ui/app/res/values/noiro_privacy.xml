@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="noiro_privacy_title">Privacy policy</string>
+    <string name="noiro_privacy_summary">Noiro for Android TV sends catalog and search requests to the metadata services it uses. If you link Stremio or Plex, Noiro uses the connection to load and play your available sources.\n\nWatchlists, viewer profiles and playback progress can be stored on this TV. Optional Noiro cloud features use your linked account. Subtitle translation sends subtitle text and the selected languages to Noiro.\n\nFor privacy questions, contact Noiro Support.</string>
+</resources>

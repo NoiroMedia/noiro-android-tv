@@ -1,9 +1,9 @@
 package tv.noiro.launcher;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -29,6 +29,7 @@ public class SettingsActivity extends Activity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (KidsMode.blockAdultScreen(this)) return;
         Ui.init(this);
         view = new SettingsView(this);
         setContentView(view);
@@ -62,9 +63,9 @@ public class SettingsActivity extends Activity {
         private static final int INK = 0xFF1C1C1E;
         private static final String[] LANGUAGES = {"auto", "tr", "pt", "en", "es", "de", "ru"};
         private final SettingsActivity activity;
-        private final AppSettingsModel model = new AppSettingsModel();
+        private final AppSettingsModel model;
         private final Handler handler = new Handler(Looper.getMainLooper());
-        private final Spring[] pop = new Spring[AppSettingsModel.maximumRows()];
+        private final Spring[] pop;
         private final RectF tmp = new RectF(), rowRect = new RectF(), focusBox = new RectF();
         private final Spoken spoken;
         private final Drawable icon;
@@ -86,9 +87,11 @@ public class SettingsActivity extends Activity {
         SettingsView(SettingsActivity activity) {
             super(activity);
             this.activity = activity;
+            model = new AppSettingsModel(AppIdentity.appFirst(activity), BuildConfig.PLAY_DISTRIBUTION);
+            pop = new Spring[AppSettingsModel.maximumRows()];
             for (int i = 0; i < pop.length; i++) pop[i] = new Spring(0.28f, 0.85f, 0);
             icon = activity.getDrawable(R.drawable.icon);
-            installedVersion = versionName(activity);
+            installedVersion = AppIdentity.versionName(activity);
             setFocusable(true);
             setFocusableInTouchMode(true);
             setContentDescription(AppIdentity.name(activity));
@@ -196,7 +199,9 @@ public class SettingsActivity extends Activity {
                 pop[i].target = i == model.focus() && i < model.rows().size() ? 1 : 0;
                 pop[i].step(dt);
             }
-            canvas.drawColor(0xFF161618);
+            NoiroTheme theme = Prefs.noiroTheme();
+            canvas.drawColor(theme.settingsBackground);
+            white.setColor(theme.settingsFocus);
             float center = 500 * k;
             RectF panel = new RectF(140 * k, 260 * k, 860 * k, 790 * k);
             glassRow.setColor(0x28202024);
@@ -243,27 +248,44 @@ public class SettingsActivity extends Activity {
 
         private String label(AppSettingsModel.Row row) {
             switch (row) {
+                case EMBEDDED_TRANSLATION: return Ui.tr("Traduzir legendas integradas", "Translate embedded subtitles");
                 case APPEARANCE: return appearanceLabel();
-                case PLEX: return "Plex";
+                case CONFIGURE_HOME: return Ui.string(getContext(), R.string.configure_home_title);
                 case SERVICES: return Ui.tr("Serviços", "Services");
-                case ACCOUNT: return Ui.string(getContext(), R.string.login_account_title);
+                case NOIRO_ACCOUNT: return Ui.string(getContext(), R.string.native_account_title);
+                case ACCOUNT: return AppIdentity.appFirst(getContext()) ? "Stremio" : Ui.string(getContext(), R.string.login_account_title);
+                case PROFILES: return "Profiles";
+                case VIEWING_SYNC: return Ui.string(getContext(), R.string.viewing_sync_title);
+                case PLEX: return "Plex";
+                case PLEX_ROWS: return Ui.string(getContext(), R.string.plex_rows_title);
                 case WHERE_TO_WATCH: return Ui.string(getContext(), R.string.where_to_watch_title);
                 case TV_SETTINGS: return Ui.tr("Ajustes da TV", "TV Settings");
+                case PLAY_SUPPORTER: return Ui.string(getContext(), R.string.play_supporter_title);
+                case PRIVACY: return Ui.string(getContext(), R.string.noiro_privacy_title);
                 case LICENSES: return Ui.string(getContext(), R.string.licenses_title);
                 case UPDATES: return "Updates";
                 case LANGUAGE: return Ui.tr("Idioma", "Language");
                 case PLAYER_APPEARANCE: return Ui.tr("Visual do player", "Player appearance");
+                case APP_THEME: return Ui.string(getContext(), R.string.noiro_app_theme_title);
                 default: throw new AssertionError(row);
             }
         }
 
         private String value(AppSettingsModel.Row row) {
             switch (row) {
+                case NOIRO_ACCOUNT:
+                    return Ui.string(getContext(), NoiroIdentity.current().valid(NoiroIdentity.now())
+                            ? R.string.login_status_connected : R.string.login_status_sign_in);
                 case ACCOUNT:
+                    if (AppIdentity.appFirst(getContext())) {
+                        return Ui.string(getContext(), NoiroAccount.current().signedIn()
+                                ? R.string.login_status_connected : R.string.login_status_sign_in);
+                    }
                     if (AppIdentity.standalone(getContext())) {
                         return SupporterPresentation.label(NoiroAccount.supporterStatus());
                     }
                     return Ui.string(getContext(), NoiroAccount.ready() ? R.string.login_status_connected : R.string.login_status_sign_in);
+                case EMBEDDED_TRANSLATION: return onOff(SubtitlePreferences.embeddedTranslation(getContext()));
                 case WHERE_TO_WATCH: return onOff(Prefs.whereToWatch());
                 case LANGUAGE:
                     String language = Prefs.language();
@@ -272,7 +294,16 @@ public class SettingsActivity extends Activity {
                             : language.equals("de") ? "Deutsch" : language.equals("ru") ? "Русский"
                             : Ui.tr("Automático", "Automatic");
                 case PLAYER_APPEARANCE: return PlayerUiPreferences.noiro(getContext()) ? "Noiro · preview" : "Classic";
+                case APP_THEME: return Ui.string(getContext(), appThemeLabel(Prefs.noiroTheme()));
                 default: return "";
+            }
+        }
+
+        private static int appThemeLabel(NoiroTheme theme) {
+            switch (theme) {
+                case OCEAN: return R.string.noiro_app_theme_ocean;
+                case AMBER: return R.string.noiro_app_theme_amber;
+                default: return R.string.noiro_app_theme_classic;
             }
         }
 
@@ -305,6 +336,8 @@ public class SettingsActivity extends Activity {
         private void adjust(int direction) {
             switch (model.selected()) {
                 case LANGUAGE: Prefs.setLanguage(AppSettingsModel.cycle(LANGUAGES, Prefs.language(), direction)); break;
+                case APP_THEME: Prefs.setNoiroTheme(Prefs.noiroTheme().next(direction)); break;
+                case EMBEDDED_TRANSLATION: SubtitlePreferences.toggleEmbeddedTranslation(getContext()); break;
                 case WHERE_TO_WATCH: Prefs.setWhereToWatch(!Prefs.whereToWatch()); break;
                 case PLAYER_APPEARANCE:
                     boolean noiro = !PlayerUiPreferences.noiro(getContext());
@@ -325,15 +358,28 @@ public class SettingsActivity extends Activity {
                 return;
             }
             switch (model.selected()) {
-                case PLEX: activity.startActivity(new Intent(activity, PlexLibraryActivity.class)); break;
+                case CONFIGURE_HOME: ConfigureHomeActivity.open(activity); break;
                 case SERVICES: activity.startActivity(new Intent(activity, ServicesActivity.class)); break;
+                case NOIRO_ACCOUNT: activity.startActivity(new Intent(activity, NoiroIdentityActivity.class)); break;
                 case ACCOUNT: activity.startActivity(new Intent(activity, OnboardingActivity.class).putExtra("manage", true)); break;
+                case PROFILES: activity.startActivity(new Intent(activity, ViewerProfilesActivity.class)); break;
+                case VIEWING_SYNC: activity.startActivity(new Intent(activity, ViewingSyncActivity.class)); break;
+                case PLEX: activity.startActivity(new Intent(activity, PlexLibraryActivity.class)); break;
+                case PLEX_ROWS: activity.startActivity(new Intent(activity, PlexRowsActivity.class)); break;
                 case TV_SETTINGS:
                     try { activity.startActivity(new Intent(Settings.ACTION_SETTINGS)); }
                     catch (android.content.ActivityNotFoundException unavailable) {
                         Toast.makeText(activity, "TV settings are unavailable.", Toast.LENGTH_SHORT).show();
                     }
                     break;
+                case PRIVACY:
+                    new AlertDialog.Builder(activity, R.style.Noiro_MenuDialog)
+                            .setTitle(Ui.string(activity, R.string.noiro_privacy_title))
+                            .setMessage(Ui.string(activity, R.string.noiro_privacy_summary))
+                            .setPositiveButton(android.R.string.ok, null)
+                            .show();
+                    break;
+                case PLAY_SUPPORTER: activity.startActivity(new Intent(activity, PlaySupporterActivity.class)); break;
                 case LICENSES: activity.startActivity(new Intent(activity, LicensesActivity.class)); break;
                 case UPDATES: activity.startActivity(new Intent(activity, UpdatesActivity.class)); break;
                 default: adjust(1); return;
@@ -417,9 +463,5 @@ public class SettingsActivity extends Activity {
                     | (Math.round(g + (gg - g) * fraction) << 8) | Math.round(b + (bb - b) * fraction);
         }
 
-        private static String versionName(Context context) {
-            try { return context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName; }
-            catch (PackageManager.NameNotFoundException unavailable) { return ""; }
-        }
     }
 }

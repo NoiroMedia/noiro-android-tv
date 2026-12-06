@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kids_playback_loading">Cargando vídeo…</string>
+    <string name="kids_playback_unavailable">Este vídeo no se pudo reproducir en el espacio infantil.</string>
+    <string name="kids_playback_ended">Vídeo terminado</string>
+    <string name="kids_playback_rewind">Retroceder 10 segundos</string>
+    <string name="kids_playback_forward">Avanzar 10 segundos</string>
+    <string name="kids_playback_play">Reproducir</string>
+    <string name="kids_playback_pause">Pausa</string>
+    <string name="kids_playback_back">Volver al espacio infantil</string>
+</resources>

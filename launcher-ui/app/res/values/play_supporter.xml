@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="play_supporter_title">Noiro Supporter</string>
+    <string name="play_supporter_intro">Supporter includes AI translation for supported subtitles. Cloud viewing sync and cloud profiles require a linked Noiro account.</string>
+    <string name="play_supporter_connect">Connect Stremio</string>
+    <string name="play_supporter_connect_status">Connect your Stremio account to link Supporter across devices. You can use Noiro free with Plex.</string>
+    <string name="play_supporter_identity_check">Checking your Noiro Supporter access…</string>
+    <string name="play_supporter_identity_failed">Noiro could not verify your linked account. Check your connection and try again.</string>
+    <string name="play_supporter_active">Your Noiro Supporter access is active.</string>
+    <string name="play_supporter_monthly">Monthly · %1$s per month</string>
+    <string name="play_supporter_yearly">Yearly · %1$s per year</string>
+    <string name="play_supporter_lifetime">Lifetime · %1$s once</string>
+    <string name="play_supporter_terms">Monthly and yearly plans renew until cancelled. Lifetime lasts while the Noiro service operates.</string>
+    <string name="play_supporter_retry">Check prices and access</string>
+    <string name="play_supporter_restore">Restore Google Play purchases</string>
+    <string name="play_supporter_manage">Manage Google Play subscription</string>
+    <string name="play_supporter_manage_unavailable">Manage subscriptions on a phone using the Google Play account that purchased the plan.</string>
+    <string name="play_supporter_loading">Loading plans from Google Play…</string>
+    <string name="play_supporter_no_offers">Google Play did not return plans for this device or account.</string>
+    <string name="play_supporter_error">Google Play is unavailable. Check your connection and try again.</string>
+    <string name="play_supporter_check_purchase">Verifying your purchase with Noiro…</string>
+    <string name="play_supporter_pending">Google Play payment is pending. Access starts after payment is confirmed.</string>
+    <string name="play_supporter_pending_retry">Google Play payment may still be pending. Noiro could not verify it. Try Restore Google Play purchases after reconnecting.</string>
+    <string name="play_supporter_cancelled">Purchase cancelled.</string>
+    <string name="play_supporter_no_purchase">No Google Play purchase was found for this Google account.</string>
+    <string name="play_supporter_purchase_inactive">This Google Play purchase does not currently provide Supporter access.</string>
+    <string name="play_supporter_restore_failed">Noiro could not verify the purchase. Connect the Stremio account linked at purchase and try Restore.</string>
+    <string name="play_supporter_verified">Purchase verified. Checking Supporter access…</string>
+</resources>

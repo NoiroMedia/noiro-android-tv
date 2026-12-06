@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_catalog_organize">Organizar catálogos da tela inicial</string>
+    <string name="home_catalog_hidden_item">Oculto · %1$s</string>
+    <string name="home_catalog_reset">Restaurar padrão</string>
+    <string name="home_catalog_empty">Ainda não há catálogos carregados na tela inicial.</string>
+    <string name="home_catalog_move_up">Mover para cima</string>
+    <string name="home_catalog_move_down">Mover para baixo</string>
+    <string name="home_catalog_hide">Ocultar na tela inicial</string>
+    <string name="home_catalog_show">Mostrar na tela inicial</string>
+    <string name="home_catalog_rename">Renomear nesta TV</string>
+    <string name="home_catalog_clear_name">Usar o título original</string>
+    <string name="home_catalog_save">Salvar</string>
+    <string name="home_catalog_invalid_name">Digite um título de até 64 caracteres.</string>
+    <string name="home_catalog_save_failed">Não foi possível salvar a organização dos catálogos nesta TV.</string>
+</resources>

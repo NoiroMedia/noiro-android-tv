@@ -19,23 +19,27 @@ import java.util.*;
 public class AppSettingsHarness {
  static void check(boolean value) { if (!value) throw new AssertionError(); }
  public static void main(String[] args) {
-  AppSettingsModel model = new AppSettingsModel();
-  List<AppSettingsModel.Row> main = Arrays.asList(AppSettingsModel.Row.APPEARANCE,
-   AppSettingsModel.Row.SERVICES, AppSettingsModel.Row.PLEX, AppSettingsModel.Row.ACCOUNT, AppSettingsModel.Row.WHERE_TO_WATCH,
-   AppSettingsModel.Row.TV_SETTINGS, AppSettingsModel.Row.LICENSES, AppSettingsModel.Row.UPDATES);
+  AppSettingsModel model = new AppSettingsModel(true, true);
+  List<AppSettingsModel.Row> main = Arrays.asList(AppSettingsModel.Row.ACCOUNT,
+   AppSettingsModel.Row.PLEX, AppSettingsModel.Row.PROFILES, AppSettingsModel.Row.CONFIGURE_HOME,
+   AppSettingsModel.Row.VIEWING_SYNC, AppSettingsModel.Row.PLEX_ROWS, AppSettingsModel.Row.APPEARANCE,
+   AppSettingsModel.Row.SERVICES, AppSettingsModel.Row.WHERE_TO_WATCH, AppSettingsModel.Row.TV_SETTINGS,
+   AppSettingsModel.Row.PLAY_SUPPORTER, AppSettingsModel.Row.PRIVACY, AppSettingsModel.Row.LICENSES,
+   AppSettingsModel.Row.EMBEDDED_TRANSLATION);
   check(model.rows().equals(main));
+  check(!new AppSettingsModel(false).rows().contains(AppSettingsModel.Row.CONFIGURE_HOME));
   check(!model.back());
   model.move(-1); check(model.focus() == 0);
   Set<AppSettingsModel.Row> reached = new HashSet<>();
   for (int i = 0; i < 20; i++) { reached.add(model.selected()); model.move(1); }
-  check(reached.equals(new HashSet<>(main)) && model.selected() == AppSettingsModel.Row.UPDATES);
+  check(reached.equals(new HashSet<>(main)) && model.selected() == AppSettingsModel.Row.EMBEDDED_TRANSLATION);
   check(!model.openSelected());
-  for (int i = 0; i < 20; i++) model.move(-1);
+  model.focus(main.indexOf(AppSettingsModel.Row.APPEARANCE));
   check(model.selected() == AppSettingsModel.Row.APPEARANCE && model.openSelected());
   check(model.page() == AppSettingsModel.Page.APPEARANCE);
   check(model.rows().equals(Arrays.asList(AppSettingsModel.Row.LANGUAGE,
-   AppSettingsModel.Row.PLAYER_APPEARANCE)));
-  model.focus(99); check(model.selected() == AppSettingsModel.Row.PLAYER_APPEARANCE);
+   AppSettingsModel.Row.PLAYER_APPEARANCE, AppSettingsModel.Row.APP_THEME)));
+  model.focus(99); check(model.selected() == AppSettingsModel.Row.APP_THEME);
   model.focus(-99); check(model.selected() == AppSettingsModel.Row.LANGUAGE);
   check(model.back() && model.selected() == AppSettingsModel.Row.APPEARANCE && !model.back());
   for (AppSettingsModel.Row row : main) {

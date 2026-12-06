@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wetrakr_title">WeTrakr</string>
+    <string name="wetrakr_connected">WeTrakr connected on this TV</string>
+    <string name="wetrakr_disconnected">WeTrakr disconnected</string>
+    <string name="wetrakr_help">Create or manage your WeTrakr app at %1$s and enter its Client ID.</string>
+    <string name="wetrakr_client_id">Client ID</string>
+    <string name="wetrakr_connect">Connect WeTrakr</string>
+    <string name="wetrakr_retry">Retry sync</string>
+    <string name="wetrakr_disconnect">Disconnect WeTrakr</string>
+    <string name="wetrakr_done">Done</string>
+    <string name="wetrakr_pending">Pending sync (%1$d)</string>
+    <string name="wetrakr_client_required">Enter your Client ID.</string>
+    <string name="wetrakr_requesting">Requesting a pairing code…</string>
+    <string name="wetrakr_storage_failed">Could not update the connection on this TV. Try again.</string>
+    <string name="wetrakr_unavailable">Could not reach WeTrakr. Check your internet connection and try again.</string>
+    <string name="wetrakr_qr">WeTrakr activation QR code</string>
+    <string name="wetrakr_pair_help">Scan the QR code or open this address on another device. Enter the code and approve the connection.</string>
+    <string name="wetrakr_code">Activation code %1$s</string>
+    <string name="wetrakr_waiting">Waiting for approval…</string>
+    <string name="wetrakr_disconnect_help">Disconnect WeTrakr from this TV?</string>
+    <string name="wetrakr_declined">The connection request was declined. Start again to reconnect.</string>
+    <string name="wetrakr_expired">The pairing code expired. Request a new code.</string>
+    <string name="wetrakr_invalid_client">WeTrakr did not recognize this Client ID. Check your app settings and try again.</string>
+</resources>

@@ -2,6 +2,7 @@
 <resources>
     <string name="remote_key_service">Кнопки приложений на пульте (Netflix, YouTube, Prime Video, TCL Channel) открывают приложения, выбранные в Noiro, поверх любого приложения. Служба считывает только эти кнопки.</string>
     <string name="licenses_title">Лицензии и авторы</string>
+    <string name="justwatch_attribution">Данные о доступности в стриминговых сервисах предоставлены JustWatch.</string>
     <string name="licenses_hint">Вверх/Вниз — прокрутка · Назад — возврат</string>
     <string name="tmdb_setup_title">Настройка TMDB</string>
     <string name="home_setup_title">Настройка главного экрана</string>
@@ -11,4 +12,10 @@
     <string name="home_good_evening">Добрый вечер</string>
     <string name="where_to_watch_title">Где смотреть</string>
     <string name="login_supporter_required">Требуется активная подписка Noiro Supporter. Управляйте подпиской на noiro.tv, затем выберите «Повторить».</string>
+    <string name="episode_mark_watched">Отметить как просмотренное</string>
+    <string name="episode_mark_unwatched">Отметить как непросмотренное</string>
+    <string name="episode_watch_save_failed">Не удалось сохранить статус на этом телевизоре.</string>
+    <string name="episode_watch_sync_queued">Сохранено на этом телевизоре. Синхронизация с WeTrakr в очереди.</string>
+    <string name="episode_watch_sync_disconnected">Сохранено на этом телевизоре. Подключите WeTrakr для синхронизации.</string>
+    <string name="episode_watch_sync_queue_failed">Сохранено на этом телевизоре. Не удалось поставить синхронизацию с WeTrakr в очередь.</string>
 </resources>

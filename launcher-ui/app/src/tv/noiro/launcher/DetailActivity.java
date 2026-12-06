@@ -60,6 +60,7 @@ public class DetailActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (KidsMode.blockAdultScreen(this)) return;
         Ui.init(this);
         kind = getIntent().getStringExtra(KIND);
         id = getIntent().getIntExtra(ID, 0);
@@ -193,8 +194,8 @@ public class DetailActivity extends Activity {
         boolean visible = Prefs.whereToWatch();
         if (title == null || visible == providersVisible) return;
         providersVisible = visible;
-        results.resultCards(PROVIDERS_SLOT, Ui.string(this, R.string.where_to_watch_title),
-                visible ? providerCards : Collections.emptyList(), null, null);
+        String heading = getString(R.string.justwatch_section_title, Ui.string(this, R.string.where_to_watch_title));
+        results.resultCards(PROVIDERS_SLOT, heading, visible ? providerCards : Collections.emptyList(), null, null);
     }
 
     private void openSeason(int season) {
@@ -215,7 +216,10 @@ public class DetailActivity extends Activity {
             String[] app = firstApp(providerRegion);
             if (app != null) options.put(Ui.tr("Assistir em ", "Watch on ") + app[1], () -> watch(app[0]));
         }
-        if (trailerKey != null) options.put("Trailer", () -> playTrailer(trailerKey, imdbId));
+        if (trailerKey != null || !TrailerPlaybackPolicy.usesYouTubeApp() && !imdbId.isEmpty()) {
+            options.put(TrailerPlaybackPolicy.usesYouTubeApp() ? "Trailer on YouTube" : "Trailer",
+                    () -> playTrailer(trailerKey, imdbId));
+        }
         options.put(inList ? Ui.tr("Remover da minha lista", "Remove from My List") : Ui.tr("Adicionar à minha lista", "Add to My List"), this::toggleList);
         options.put(Tmdb.isSeen(this, kind, id) ? Ui.tr("Marcar como não assistido", "Mark unwatched")
                 : Ui.tr("Marcar como assistido", "Mark watched"), this::toggleSeen);
@@ -304,8 +308,11 @@ public class DetailActivity extends Activity {
             int n = s.optInt("season_number");
             String label = n == 0 ? Ui.tr("Especiais", "Specials") : Ui.tr("Temporada ", "Season ") + n;
             String poster = s.optString("poster_path");
+            if (!poster.startsWith("/")) poster = o.optString("poster_path");
+            String backdrop = s.optString("backdrop_path");
+            if (!backdrop.startsWith("/")) backdrop = o.optString("backdrop_path");
             out.add(new Tmdb.Title("season", n, label + " · " + s.optInt("episode_count") + Ui.tr(" ep.", " ep."),
-                    "null".equals(poster) ? "" : poster, "", "", 0));
+                    poster, backdrop, "", 0));
         }
         out.sort(java.util.Comparator.comparingInt(season -> season.id == 0 ? Integer.MAX_VALUE : season.id));
         return out;
@@ -530,29 +537,18 @@ public class DetailActivity extends Activity {
                 .show();
     }
 
-    private Thread trailerWorker;
-    private int trailerGeneration;
     private void playTrailer(String key, String imdb) {
-        if (trailerWorker != null && trailerWorker.isAlive()) return;
-        final int run = ++trailerGeneration;
+        if (TrailerPlaybackPolicy.usesYouTubeApp()) {
+            YouTubeTrailer.open(this, key);
+            return;
+        }
         final AccountState owner = NoiroAccount.current();
         final String name = title == null ? "Trailer" : title.name + " · Trailer";
-        Toast.makeText(this, "Loading trailer…", Toast.LENGTH_SHORT).show();
-        trailerWorker = new Thread(() -> {
-            try {
-                TrailerResolver.Result source = TrailerResolver.resolve(key, imdb);
-                main.post(() -> {
-                    if (run != trailerGeneration || isFinishing() || isDestroyed() || !NoiroAccount.current().owns(owner.authKey, owner.uid)) return;
-                    NoiroPlayerActivity.openTrailer(this, source, key, name);
-                });
-            } catch (Exception unavailable) {
-                main.post(() -> {
-                    if (run == trailerGeneration && !isFinishing() && !isDestroyed())
-                        Toast.makeText(this, "Couldn't load this trailer. Please try again later.", Toast.LENGTH_LONG).show();
-                });
-            }
-        }, "noiro-trailer");
-        trailerWorker.start();
+        TrailerLoading.resolve(this,
+                () -> !isFinishing() && !isDestroyed() && NoiroAccount.current().owns(owner.authKey, owner.uid),
+                () -> TrailerResolver.resolve(key, imdb),
+                source -> NoiroPlayerActivity.openTrailer(this, source, key == null ? imdb : key, name),
+                () -> Toast.makeText(this, "Couldn't load this trailer. Please try again later.", Toast.LENGTH_LONG).show());
     }
 
     @Override protected void onResume() {
@@ -566,12 +562,6 @@ public class DetailActivity extends Activity {
     @Override protected void onPause() {
         if (results != null) results.pause();
         super.onPause();
-    }
-
-    @Override protected void onStop() {
-        super.onStop();
-        trailerGeneration++;
-        if (trailerWorker != null) trailerWorker.interrupt();
     }
 
     @Override protected void onDestroy() {

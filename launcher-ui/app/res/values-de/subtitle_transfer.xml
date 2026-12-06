@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subtitle_transfer_title">Untertiteldaten für Noiro freigeben?</string>
+    <string name="subtitle_transfer_message">Für die Übersetzung erhalten Noiro und sein Übersetzungsdienst den Untertiteltext, die Film- oder Folgen-ID und die ausgewählten Sprachen. Die Suche des Add-ons Noiro Subtitles kann auch Dateiname, Größe oder Hash der Quelle senden. Bei der Wiedergabe können ein Timing-Fingerabdruck und die Anzahl der Untertitelabschnitte gesendet werden, um eine gespeicherte Übersetzung in deiner bevorzugten Sprache zu finden.</string>
+    <string name="subtitle_transfer_automatic_detail">Die automatische KI-Übersetzung kann diese Daten bei späterer Wiedergabe senden, wenn Untertitel in der bevorzugten Sprache fehlen.</string>
+    <string name="subtitle_transfer_allow">Erlauben</string>
+    <string name="subtitle_transfer_allow_automatic">Automatische Übersetzung erlauben</string>
+    <string name="subtitle_transfer_automatic">Automatische KI-Übersetzung</string>
+    <string name="subtitle_transfer_setting">KI-Untertiteldaten</string>
+    <string name="subtitle_transfer_on">Ein</string>
+    <string name="subtitle_transfer_off">Aus</string>
+    <string name="subtitle_transfer_revoke_message">Die Freigabe der KI-Untertiteldaten auf diesem Fernseher ausschalten? Eingebettete, reguläre Add-on-Untertitel und lokal gespeicherte Untertitel bleiben verfügbar.</string>
+    <string name="subtitle_transfer_revoke">Freigabe ausschalten</string>
+</resources>

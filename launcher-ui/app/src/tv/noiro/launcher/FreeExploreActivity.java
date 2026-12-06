@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
+import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import java.util.List;
@@ -19,14 +20,16 @@ public class FreeExploreActivity extends Activity {
     private KodiHomeView results;
     private int generation;
     private String query = "";
+    private FreeCatalog.PublicGenre genre = FreeCatalog.PublicGenre.POPULAR;
     private AccountState owner;
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        if (KidsMode.blockAdultScreen(this)) return;
         Ui.init(this);
         Images.init(this);
         owner = NoiroAccount.current();
-        results = new KodiHomeView(this, title -> {}, this::finish, this::search, this::search);
+        results = new KodiHomeView(this, title -> {}, this::finish, this::search, this::chooseGenre);
         results.setResultCardOpener(card -> FreeDetailActivity.open(this, card));
         setContentView(results);
         load("");
@@ -48,7 +51,7 @@ public class FreeExploreActivity extends Activity {
         AlertDialog dialog = new AlertDialog.Builder(this, R.style.Noiro_MenuDialog)
                 .setTitle(Ui.tr("Buscar", "Search")).setView(input)
                 .setNegativeButton(android.R.string.cancel, null)
-                .setNeutralButton(Ui.tr("Descobrir", "Discover"), (d, which) -> load(""))
+                .setNeutralButton(Ui.string(this, R.string.discover_genres), (d, which) -> chooseGenre())
                 .setPositiveButton(Ui.tr("Buscar", "Search"), (d, which) -> load(input.getText().toString())).create();
         input.setOnEditorActionListener((view, action, event) -> {
             if (action != EditorInfo.IME_ACTION_SEARCH) return false;
@@ -58,16 +61,49 @@ public class FreeExploreActivity extends Activity {
         input.requestFocus();
     }
 
-    private void load(String value) {
+    private void chooseGenre() {
+        FreeCatalog.PublicGenre[] choices = FreeCatalog.PublicGenre.values();
+        String[] names = new String[choices.length];
+        for (int i = 0; i < choices.length; i++) names[i] = genreName(choices[i]);
+        AlertDialog dialog = new AlertDialog.Builder(this, R.style.Noiro_MenuDialog)
+                .setTitle(Ui.string(this, R.string.discover_genres))
+                .setItems(names, (dismissed, which) -> load("", choices[which]))
+                .setNegativeButton(android.R.string.cancel, null).show();
+        int screenHeight = getResources().getDisplayMetrics().heightPixels;
+        // Leave room for the title and Cancel while the list scrolls with the remote.
+        dialog.getWindow().setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, screenHeight * 4 / 5);
+    }
+
+    private String genreName(FreeCatalog.PublicGenre choice) {
+        int label;
+        switch (choice) {
+            case ACTION: label = R.string.discover_genre_action; break;
+            case ANIMATION: label = R.string.discover_genre_animation; break;
+            case COMEDY: label = R.string.discover_genre_comedy; break;
+            case CRIME: label = R.string.discover_genre_crime; break;
+            case DOCUMENTARY: label = R.string.discover_genre_documentary; break;
+            case DRAMA: label = R.string.discover_genre_drama; break;
+            case FAMILY: label = R.string.discover_genre_family; break;
+            default: label = R.string.discover_genre_popular;
+        }
+        return Ui.string(this, label);
+    }
+
+    private void load(String value) { load(value, FreeCatalog.PublicGenre.POPULAR); }
+
+    private void load(String value, FreeCatalog.PublicGenre selection) {
+        genre = selection;
         query = value.trim();
         if (query.length() > 120) query = query.substring(0, 120);
         String searched = query;
         int run = ++generation;
         AccountState expected = owner;
-        results.startResults(query.isEmpty() ? Ui.tr("Descobrir", "Discover") : query, true);
+        String title = selection == FreeCatalog.PublicGenre.POPULAR
+                ? Ui.tr("Descobrir", "Discover") : genreName(selection);
+        results.startResults(searched.isEmpty() ? title : searched, true);
         io.execute(() -> {
             try {
-                List<StudioHome.Row> rows = searched.isEmpty() ? FreeCatalog.rows() : FreeCatalog.search(searched);
+                List<StudioHome.Row> rows = searched.isEmpty() ? FreeCatalog.genre(selection) : FreeCatalog.search(searched);
                 main.post(() -> {
                     if (run != generation || isFinishing() || isDestroyed() || !current(expected)) return;
                     int slot = 0;
@@ -86,7 +122,7 @@ public class FreeExploreActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        if (!current(owner)) { owner = NoiroAccount.current(); load(query); }
+        if (!current(owner)) { owner = NoiroAccount.current(); load(query, genre); }
         results.resume();
     }
     @Override protected void onPause() { results.pause(); super.onPause(); }

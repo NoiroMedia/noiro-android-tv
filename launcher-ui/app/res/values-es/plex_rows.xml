@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plex_rows_title">Filas de Plex</string>
+    <string name="plex_rows_help">Elige las filas de Plex vinculadas que aparecen en el inicio de este televisor.</string>
+    <string name="plex_rows_loading">Cargando filas de Plex…</string>
+    <string name="plex_rows_sign_in">Conecta Stremio en Ajustes para elegir las filas de Plex.</string>
+    <string name="plex_rows_cloud_required">Las filas de Plex requieren una conexión activa con la nube de Noiro.</string>
+    <string name="plex_rows_main_required">Cambia al perfil principal para elegir las filas de Plex.</string>
+    <string name="plex_rows_unlinked">Conecta Plex a tu cuenta de Noiro para ver filas aquí.</string>
+    <string name="plex_rows_empty">Este inicio no tiene filas de Plex vinculadas disponibles.</string>
+    <string name="plex_rows_unavailable">No se pudieron cargar las filas de Plex. Comprueba tu conexión y vuelve a intentarlo.</string>
+    <string name="plex_rows_retry">Reintentar</string>
+    <string name="plex_rows_back">Atrás</string>
+</resources>

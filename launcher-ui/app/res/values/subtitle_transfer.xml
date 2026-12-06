@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subtitle_transfer_title">Allow Noiro subtitle data?</string>
+    <string name="subtitle_transfer_message">To translate subtitles, Noiro and its translation service receive the subtitle text, the film or episode ID, and the selected languages. When you use the Noiro Subtitles add-on, its search may also send the source file name, size or hash. Playback can send a timing fingerprint and cue count to look for a saved translation in your preferred language.</string>
+    <string name="subtitle_transfer_automatic_detail">Automatic AI translation can send the same data during later playback when a preferred subtitle is unavailable.</string>
+    <string name="subtitle_transfer_allow">Allow</string>
+    <string name="subtitle_transfer_allow_automatic">Allow automatic translation</string>
+    <string name="subtitle_transfer_automatic">Automatic AI translation</string>
+    <string name="subtitle_transfer_setting">AI subtitle data</string>
+    <string name="subtitle_transfer_on">On</string>
+    <string name="subtitle_transfer_off">Off</string>
+    <string name="subtitle_transfer_revoke_message">Turn off permission for AI subtitle data on this TV? Embedded, ordinary add-on and locally saved subtitles remain available.</string>
+    <string name="subtitle_transfer_revoke">Turn off permission</string>
+</resources>

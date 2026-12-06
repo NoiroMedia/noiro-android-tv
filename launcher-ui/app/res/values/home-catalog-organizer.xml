@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_catalog_organize">Manage Home catalogs</string>
+    <string name="home_catalog_hidden_item">Hidden · %1$s</string>
+    <string name="home_catalog_reset">Restore defaults</string>
+    <string name="home_catalog_empty">No Home catalogs are loaded yet.</string>
+    <string name="home_catalog_move_up">Move up</string>
+    <string name="home_catalog_move_down">Move down</string>
+    <string name="home_catalog_hide">Hide on Home</string>
+    <string name="home_catalog_show">Show on Home</string>
+    <string name="home_catalog_rename">Rename on this TV</string>
+    <string name="home_catalog_clear_name">Use original title</string>
+    <string name="home_catalog_save">Save</string>
+    <string name="home_catalog_invalid_name">Enter a title with up to 64 characters.</string>
+    <string name="home_catalog_save_failed">Couldn’t save the catalog layout on this TV.</string>
+</resources>

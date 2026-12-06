@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plex_rows_title">Plex-Reihen</string>
+    <string name="plex_rows_help">Wähle die verknüpften Plex-Reihen für die Startseite dieses Fernsehers.</string>
+    <string name="plex_rows_loading">Plex-Reihen werden geladen…</string>
+    <string name="plex_rows_sign_in">Verbinde Stremio in den Einstellungen, um Plex-Reihen auszuwählen.</string>
+    <string name="plex_rows_cloud_required">Plex-Reihen benötigen eine aktive Noiro-Cloud-Verbindung.</string>
+    <string name="plex_rows_main_required">Wechsle zum Hauptprofil, um Plex-Reihen auszuwählen.</string>
+    <string name="plex_rows_unlinked">Verbinde Plex mit deinem Noiro-Konto, um hier Reihen zu sehen.</string>
+    <string name="plex_rows_empty">Für diese Startseite sind keine verknüpften Plex-Reihen verfügbar.</string>
+    <string name="plex_rows_unavailable">Plex-Reihen konnten nicht geladen werden. Prüfe die Verbindung und versuche es erneut.</string>
+    <string name="plex_rows_retry">Erneut versuchen</string>
+    <string name="plex_rows_back">Zurück</string>
+</resources>

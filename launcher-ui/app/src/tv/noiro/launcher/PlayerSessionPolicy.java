@@ -41,6 +41,15 @@ final class PlayerSessionPolicy {
         String key(){return kind+":"+start+":"+end;}
         String label(){return "Skip "+Character.toUpperCase(kind.charAt(0))+kind.substring(1);}
     }
+    static Segment activeSegment(List<Segment> segments, long position, Map<String, Boolean> preferences,
+                                 Set<String> dismissed) {
+        for (Segment segment : segments) {
+            if (position >= segment.start && position < segment.end
+                    && !Boolean.FALSE.equals(preferences.get(segment.kind))
+                    && !dismissed.contains(segment.key())) return segment;
+        }
+        return null;
+    }
     static boolean valid(Segment s,long duration) {
         if(duration<=0||s.start<0||s.end>duration||s.end-s.start<5000)return false;
         if(s.kind.equals("intro")||s.kind.equals("recap"))return s.end-s.start<=1_200_000&&s.end<=duration*.6;

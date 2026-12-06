@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="configure_home_title">Configure Home</string>
+    <string name="configure_home_help">Arrange Home catalogs and collections for your Noiro profiles.</string>
+    <string name="configure_home_reload">Reload</string>
+    <string name="configure_home_load_failed">Could not load the Home editor. Select Reload to try again.</string>
+    <string name="configure_home_webview_unavailable">The Home editor is unavailable on this TV.</string>
+    <string name="configure_home_exit_title">Leave Configure Home?</string>
+    <string name="configure_home_exit_message">Save or apply your changes before leaving.</string>
+    <string name="configure_home_leave">Leave</string>
+    <string name="configure_home_open_external">Open this link on your phone</string>
+    <string name="configure_home_qr_code">QR code for this link</string>
+    <string name="configure_home_export_failed">Could not export this file.</string>
+    <string name="configure_home_pointer">TV pointer</string>
+    <string name="configure_home_pointer_on">Pointer on</string>
+    <string name="configure_home_pointer_help">Arrows move the pointer. OK selects. Menu returns to the toolbar.</string>
+    <string name="configure_home_done">Done</string>
+    <string name="configure_home_import_failed">The file picker is unavailable on this TV.</string>
+    <string name="configure_home_update_required">Reopen Configure Home after changing TV accounts.</string>
+    <string name="configure_home_sign_in">Connect Stremio</string>
+    <string name="configure_home_sign_in_required">Connect the Stremio account you use for Noiro to open its Home editor.</string>
+</resources>

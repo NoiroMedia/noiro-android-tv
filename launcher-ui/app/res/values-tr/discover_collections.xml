@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="discover_world">Dünya katalogları</string>
+    <string name="discover_world_help">Film ve dizileri orijinal dile veya yapım ülkesine göre keşfedin.</string>
+    <string name="discover_world_language">Orijinal dil</string>
+    <string name="discover_world_country">Yapım ülkesi</string>
+    <string name="discover_genres">Türlere göz at</string>
+    <string name="discover_genre_popular">Popüler</string>
+    <string name="discover_genre_action">Aksiyon</string>
+    <string name="discover_genre_animation">Animasyon</string>
+    <string name="discover_genre_comedy">Komedi</string>
+    <string name="discover_genre_crime">Suç</string>
+    <string name="discover_genre_documentary">Belgesel</string>
+    <string name="discover_genre_drama">Dram</string>
+    <string name="discover_genre_family">Aile</string>
+</resources>

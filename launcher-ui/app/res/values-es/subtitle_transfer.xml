@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subtitle_transfer_title">¿Permitir el envío de datos de subtítulos a Noiro?</string>
+    <string name="subtitle_transfer_message">Para traducir subtítulos, Noiro y su servicio de traducción reciben el texto, el identificador de la película o episodio y los idiomas seleccionados. Al buscar con el complemento Noiro Subtitles se pueden enviar también el nombre, el tamaño o el hash del archivo. Durante la reproducción se puede enviar una huella de los tiempos y el número de bloques para buscar una traducción guardada en tu idioma preferido.</string>
+    <string name="subtitle_transfer_automatic_detail">La traducción automática con IA puede enviar estos datos durante reproducciones posteriores si faltan subtítulos en tu idioma preferido.</string>
+    <string name="subtitle_transfer_allow">Permitir</string>
+    <string name="subtitle_transfer_allow_automatic">Permitir traducción automática</string>
+    <string name="subtitle_transfer_automatic">Traducción automática con IA</string>
+    <string name="subtitle_transfer_setting">Datos de subtítulos con IA</string>
+    <string name="subtitle_transfer_on">Activado</string>
+    <string name="subtitle_transfer_off">Desactivado</string>
+    <string name="subtitle_transfer_revoke_message">¿Desactivar el permiso para enviar datos de subtítulos con IA en este televisor? Puedes seguir usando subtítulos incrustados, de complementos habituales y guardados en el dispositivo.</string>
+    <string name="subtitle_transfer_revoke">Desactivar permiso</string>
+</resources>

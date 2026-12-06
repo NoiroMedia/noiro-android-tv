@@ -47,17 +47,4 @@ final class SubtitleSelection {
         int at = preferred.indexOf(normalize(code));
         return at < 0 ? Integer.MAX_VALUE : at;
     }
-    static int addon(List<String> preferred, List<String> languages, List<Boolean> noiro,
-                     List<Boolean> ai, boolean allowGemini) {
-        int best = -1, bestRank = Integer.MAX_VALUE, bestType = Integer.MAX_VALUE;
-        for (int i = 0; i < languages.size(); i++) {
-            if (ai.get(i) && !allowGemini) continue;
-            int rank = rank(preferred, languages.get(i));
-            int type = ai.get(i) ? 2 : noiro.get(i) ? 0 : 1;
-            if (rank < bestRank || (rank != Integer.MAX_VALUE && rank == bestRank && type < bestType)) {
-                best = i; bestRank = rank; bestType = type;
-            }
-        }
-        return best;
-    }
 }

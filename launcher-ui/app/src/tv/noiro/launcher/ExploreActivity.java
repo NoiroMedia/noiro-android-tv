@@ -52,7 +52,7 @@ public class ExploreActivity extends Activity {
     static final String EXTRA_SECTION = "section";
     private static final String HOME = "home", SEARCH = "search", LIST = "watchlist", TOP = "top", MOVIES = "movie",
             SHOWS = "tv", KIDS = "kids", ANIME = "anime", CATS = "categories", SETTINGS = "settings", SERVICE = "service:",
-            SAVED = "f:", LAUNCHER_HOME = "launcher-home";
+            SAVED = "f:", LAUNCHER_HOME = "launcher-home", WORLD = "world";
     /** The menu's items the person can move or hide, in their first order (services and saved filters follow). */
     private static final String[] MOVABLE = {TOP, MOVIES, SHOWS, KIDS, ANIME, CATS};
     private static final int INSET = 142, SIDE_RAIL = 68, SIDE_WIDTH = 366;
@@ -209,6 +209,7 @@ public class ExploreActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (KidsMode.blockAdultScreen(this)) return;
         Ui.init(this);
         Images.init(this);
         k = TvUi.k(this);
@@ -374,7 +375,7 @@ public class ExploreActivity extends Activity {
             case LAUNCHER_HOME: return "home";
             case LIST: return "check";
             case SHOWS: return "tv";
-            case HOME: case CATS: return "apps";
+            case HOME: case CATS: case WORLD: return "apps";
             case TOP: return "sparkles";
             case MOVIES: return "play";
             case KIDS: return "person";
@@ -479,6 +480,13 @@ public class ExploreActivity extends Activity {
             return super.dispatchKeyEvent(e);
         }
         if (menuOpen) {
+            if (code == KeyEvent.KEYCODE_MENU) {
+                View focused = getCurrentFocus();
+                if (focused != null && focused.isLongClickable()) {
+                    if (down && e.getRepeatCount() == 0) focused.performLongClick();
+                    return true;
+                }
+            }
             if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_DPAD_RIGHT) {
                 if (!down && !e.isCanceled()) closeMenu(true);
                 return true;
@@ -549,6 +557,7 @@ public class ExploreActivity extends Activity {
     private List<String> order() {
         List<String> all = new ArrayList<>();
         for (String id : MOVABLE) all.add(id);
+        if (AppIdentity.appFirst(this)) all.add(WORLD);
         for (java.util.Iterator<String> it = saved().keys(); it.hasNext(); ) all.add(it.next());
         if (services != null) for (Service s : services) all.add(SERVICE + s.key);
         List<String> out = new ArrayList<>();
@@ -599,6 +608,7 @@ public class ExploreActivity extends Activity {
             case KIDS: return Ui.tr("Infantil", "Kids");
             case ANIME: return Ui.tr("Animes", "Anime");
             case CATS: return Ui.tr("Categorias", "Categories");
+            case WORLD: return Ui.string(this, R.string.discover_world);
             case SEARCH: return Ui.tr("Buscar", "Search");
             case LAUNCHER_HOME: return Ui.tr("Início", "Home");
             case HOME: return Ui.tr("Explorar", "Explore");
@@ -647,8 +657,10 @@ public class ExploreActivity extends Activity {
         scroll.top();
         restyleMenu();
         canEditResults = id.equals(SEARCH) || id.equals(CATS) || id.startsWith(SAVED)
-                || id.equals(MOVIES) || id.equals(SHOWS) || id.equals(KIDS) || id.equals(ANIME);
-        catalog.startResults(label(id), canEditResults);
+                || id.equals(MOVIES) || id.equals(SHOWS) || id.equals(KIDS) || id.equals(ANIME) || id.equals(WORLD);
+        String heading = label(id);
+        if (id.startsWith(SERVICE)) heading = getString(R.string.justwatch_section_title, heading);
+        catalog.startResults(heading, canEditResults);
         setCatalogVisible(!canEditResults && !SETTINGS.equals(id));
         if (!catalogVisible()) header(label(id), subtitle(id));
         rows = new LinearLayout(this);
@@ -665,6 +677,7 @@ public class ExploreActivity extends Activity {
         switch (id) {
             case SEARCH: buildFilterPage(true, null); return;
             case CATS: buildFilterPage(false, null); return;
+            case WORLD: buildWorldCollections(); return;
             case SETTINGS: buildSettings(); return;
             case MOVIES: case SHOWS: case KIDS: case ANIME: buildCatalog(id); return;
             default:
@@ -717,9 +730,44 @@ public class ExploreActivity extends Activity {
             case SEARCH: return Ui.tr("Filmes, séries e pessoas · filtre por tipo, categoria e ano", "Movies, shows and people · filter by type, category and year");
             case CATS: return Ui.tr("Escolha categorias e ano no filtro; salve para ter no menu", "Pick categories and year in the filter; save it to the menu");
             case SETTINGS: return Ui.tr("Conta, serviços e a ordem do menu", "Account, services and the menu's order");
+            case WORLD: return Ui.string(this, R.string.discover_world_help);
             case MOVIES: case SHOWS: case KIDS: case ANIME: return Ui.tr("Filmes e séries nos seus serviços", "Movies and series on your services");
             default: return id.startsWith(SAVED) ? Ui.tr("Filtro salvo", "Saved filter") : Ui.tr("Filmes e séries", "Movies and series");
         }
+    }
+
+    private void buildWorldCollections() {
+        status.setVisibility(View.GONE);
+        TvUi.Flow choices = panelFlow();
+        TextView language = TvUi.button(this, k, Ui.string(this, R.string.discover_world_language),
+                view -> chooseWorldCollection(true));
+        choices.addView(language);
+        choices.addView(TvUi.button(this, k, Ui.string(this, R.string.discover_world_country),
+                view -> chooseWorldCollection(false)));
+        rows.addView(choices);
+        language.requestFocus();
+    }
+
+    private void chooseWorldCollection(boolean byLanguage) {
+        List<String> codes = byLanguage ? DiscoverCollections.LANGUAGES : DiscoverCollections.COUNTRIES;
+        String[] names = new String[codes.size()];
+        for (int i = 0; i < codes.size(); i++) {
+            String code = codes.get(i);
+            names[i] = byLanguage ? Locale.forLanguageTag(code).getDisplayLanguage(Ui.locale())
+                    : new Locale("", code).getDisplayCountry(Ui.locale());
+        }
+        int title = byLanguage ? R.string.discover_world_language : R.string.discover_world_country;
+        new AlertDialog.Builder(this, R.style.Noiro_MenuDialog).setTitle(Ui.string(this, title))
+                .setItems(names, (dialog, which) -> {
+                    String name = names[which];
+                    String code = codes.get(which);
+                    startFeed(name, page -> {
+                        String params = DiscoverCollections.tmdbParams(byLanguage, code, page);
+                        return mix(discover("tv", params), discover("movie", params));
+                    });
+                    showCatalogResults();
+                })
+                .setNegativeButton(android.R.string.cancel, null).show();
     }
 
     private void header(String title, String sub) {
@@ -1500,7 +1548,8 @@ public class ExploreActivity extends Activity {
                 int n = 0;
                 for (Service s : services()) {
                     if (n++ >= 6) break;
-                    out.add(new Section(Ui.tr("Em alta na ", "Trending on ") + s.name, () -> mix(
+                    String heading = getString(R.string.justwatch_section_title, Ui.tr("Em alta na ", "Trending on ") + s.name);
+                    out.add(new Section(heading, () -> mix(
                             discover("tv", "&with_watch_providers=" + s.ids + "&sort_by=popularity.desc"),
                             discover("movie", "&with_watch_providers=" + s.ids + "&sort_by=popularity.desc")))
                             .more(() -> showPage(SERVICE + s.key)));

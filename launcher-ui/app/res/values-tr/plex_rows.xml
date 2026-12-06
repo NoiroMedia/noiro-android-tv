@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plex_rows_title">Plex satırları</string>
+    <string name="plex_rows_help">Bu televizyonun ana ekranında gösterilecek bağlı Plex satırlarını seçin.</string>
+    <string name="plex_rows_loading">Plex satırları yükleniyor…</string>
+    <string name="plex_rows_sign_in">Plex satırlarını seçmek için Ayarlar bölümünden Stremio bağlantısını kurun.</string>
+    <string name="plex_rows_cloud_required">Plex satırları etkin bir Noiro bulut bağlantısı gerektirir.</string>
+    <string name="plex_rows_main_required">Plex satırlarını seçmek için Ana profile geçin.</string>
+    <string name="plex_rows_unlinked">Satırları burada görmek için Plex hesabınızı Noiro hesabınıza bağlayın.</string>
+    <string name="plex_rows_empty">Bu ana ekran için bağlı Plex satırı bulunamadı.</string>
+    <string name="plex_rows_unavailable">Plex satırları yüklenemedi. Bağlantınızı kontrol edip yeniden deneyin.</string>
+    <string name="plex_rows_retry">Yeniden dene</string>
+    <string name="plex_rows_back">Geri</string>
+</resources>

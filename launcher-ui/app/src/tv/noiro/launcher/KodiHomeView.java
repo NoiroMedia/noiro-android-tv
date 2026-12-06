@@ -4,11 +4,15 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.drawable.GradientDrawable;
+import android.text.InputFilter;
+import android.text.InputType;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -18,16 +22,17 @@ import android.widget.Toast;
 import org.json.JSONObject;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 /** The system Home: a fixed hero over remote-navigable rows of titles and folders. */
 final class KodiHomeView extends FrameLayout {
-    private static final int BG = 0xFF0B101A, BLUE = 0xFF2DAEFF;
     private static final int RAIL = 68, INSET = 142, ROW_TOP = 696;
     private static final int FOCUS_DETAILS_HEIGHT = 92, FOCUS_DETAILS_GAP = 12;
     // Four landscape cards and part of the next one.
@@ -38,6 +43,8 @@ final class KodiHomeView extends FrameLayout {
     private static final long ARTWORK_RETRY = 10_000;
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT, WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
     private final Activity activity;
+    private final NoiroTheme theme;
+    private int profileChanges = StudioHome.profileChanges();
     private final TvUi.OnTitle resultOpener;
     private final Runnable resultBack;
     private final Map<String, Runnable> resultPages = new LinkedHashMap<>(), resultMore = new LinkedHashMap<>();
@@ -52,6 +59,7 @@ final class KodiHomeView extends FrameLayout {
     private final ExecutorService trailerIo = Executors.newFixedThreadPool(2);
     private final TrailerPlaybackPolicy trailerRequests = new TrailerPlaybackPolicy();
     private Future<?> trailerWork;
+    private TrailerLoading trailerLoading;
     private final ExecutorService artworkIo = Executors.newFixedThreadPool(3);
     private final ExecutorService discoverIo = Executors.newFixedThreadPool(2);
     private final ExecutorService discoverCacheIo = Executors.newSingleThreadExecutor();
@@ -80,8 +88,8 @@ final class KodiHomeView extends FrameLayout {
     private final android.util.LruCache<String, StudioHome.Hero> heroDetails = new android.util.LruCache<>(96);
     private StudioHome.Card heroCard;
     private Recs.Pick heroPick;
-    private final LinearLayout heroAction;
-    private final TextView heroActionLabel, progressLabel;
+    private final LinearLayout heroActions, heroAction;
+    private final TextView heroActionLabel, progressLabel, continueLoading;
     private final ProgressBar heroProgress;
     private final FrameLayout menu;
     private final View menuScrim;
@@ -97,12 +105,24 @@ final class KodiHomeView extends FrameLayout {
     private final Map<String, View> sections = new LinkedHashMap<>();
     private final Map<String, String> sectionKeys = new LinkedHashMap<>();
     private final Map<String, Integer> plexOrder = new LinkedHashMap<>();
+    private List<StudioHome.Row> plexHomeCatalogs = Collections.emptyList();
+    private Set<String> hiddenPlexCatalogs = Collections.emptySet();
     private final Map<String, Integer> studioOrder = new LinkedHashMap<>();
+    private String catalogOrganizationScope = "";
+    private HomeCatalogOrganizer catalogOrganization = HomeCatalogOrganizer.DEFAULT;
     private final android.util.LruCache<String, PagePosition> positions = new android.util.LruCache<>(12);
     private final Recs recs;
     private final Recs.Listener recListener = this::showRecommendations;
     private final UpNext upNext;
+    private final Runnable updateContinueRow = this::showContinueWatching;
+    private final Runnable focusFirstCatalog = this::focusFirstAvailableCatalog;
+    private boolean homeLoaded, waitingForContinue;
+    private int loadedEditorRevision, studioEditedGeneration = -1;
     private java.util.function.Consumer<StudioHome.Card> resultCardOpener;
+    private java.util.function.BiConsumer<TvUi.CatalogTile, StudioHome.Card> episodeDecoration;
+    void setEpisodeDecoration(java.util.function.BiConsumer<TvUi.CatalogTile, StudioHome.Card> decorate) {
+        episodeDecoration = decorate;
+    }
     private boolean loadedPublicCatalogs, loadedCloud;
     private final HomeCatalogFallback publicFallback = new HomeCatalogFallback();
     private final List<StudioHome.Profile> profiles = new ArrayList<>();
@@ -159,6 +179,7 @@ final class KodiHomeView extends FrameLayout {
         final TvUi.Row cards;
         final TvUi.HScroll scroll;
         final String key;
+        TextView heading;
         View selected;
         int artworkFrom, artworkTo;
 
@@ -173,6 +194,10 @@ final class KodiHomeView extends FrameLayout {
             setVisibility(GONE);
             cards = new TvUi.Row(activity);
             scroll = new TvUi.HScroll(activity, scale(8));
+        }
+
+        String displayName() {
+            return resultOpener == null && history.isEmpty() ? catalogOrganization.displayName(key, name) : name;
         }
 
         CardPosition position() {
@@ -278,11 +303,12 @@ final class KodiHomeView extends FrameLayout {
                          Runnable browse, Runnable edit) {
         super(activity);
         this.activity = activity;
+        this.theme = Prefs.noiroTheme();
         this.resultOpener = open;
         this.resultBack = back;
         this.k = TvUi.k(activity);
         posters = activity.getSharedPreferences("home-layout", Activity.MODE_PRIVATE).getBoolean("posters", false);
-        setBackgroundColor(BG);
+        setBackgroundColor(theme.background);
         setFocusableInTouchMode(true);
         setDescendantFocusability(FOCUS_BEFORE_DESCENDANTS);
 
@@ -290,8 +316,10 @@ final class KodiHomeView extends FrameLayout {
         backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);
         backdropArea = new LayoutParams(scale(1490), scale(838), Gravity.TOP | Gravity.RIGHT);
         addView(backdrop, backdropArea);
-        addFade(GradientDrawable.Orientation.LEFT_RIGHT, backdropArea, BG, 0xDC0B101A, 0x520B101A, 0x000B101A);
-        addFade(GradientDrawable.Orientation.TOP_BOTTOM, backdropArea, 0x000B101A, 0x080B101A, 0xB60B101A, BG);
+        addFade(GradientDrawable.Orientation.LEFT_RIGHT, backdropArea, theme.background,
+                Ui.alpha(theme.background, 0xDC / 255f), Ui.alpha(theme.background, 0x52 / 255f), Ui.alpha(theme.background, 0));
+        addFade(GradientDrawable.Orientation.TOP_BOTTOM, backdropArea, Ui.alpha(theme.background, 0),
+                Ui.alpha(theme.background, 0x08 / 255f), Ui.alpha(theme.background, 0xB6 / 255f), theme.background);
 
         LinearLayout copy = new LinearLayout(activity);
         copy.setOrientation(LinearLayout.VERTICAL);
@@ -367,7 +395,7 @@ final class KodiHomeView extends FrameLayout {
         progressLine.setGravity(Gravity.CENTER_VERTICAL);
         heroProgress = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
         heroProgress.setMax(1000);
-        heroProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(BLUE));
+        heroProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(theme.highlight));
         heroProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF36465B));
         progressLine.addView(heroProgress, new LinearLayout.LayoutParams(scale(246), scale(9)));
         progressLabel = text(20, Ui.medium, 0xFFD7E0EA, 1);
@@ -378,20 +406,25 @@ final class KodiHomeView extends FrameLayout {
         progressArea.topMargin = scale(30);
         copy.addView(progressLine, progressArea);
 
+        continueLoading = text(24, Ui.regular, TvUi.DIM, 1);
+        continueLoading.setText(Ui.tr("Carregando seu histórico…", "Loading Continue Watching…"));
+        continueLoading.setVisibility(GONE);
+        copy.addView(continueLoading);
+
         heroAction = TvUi.iconButton(activity, k * .8f, "play", Ui.tr("Detalhes", "Details"), v -> {
             if (pinnedHero != null) pinnedAction.run();
             else if (heroCard != null) open(heroCard, heroPick);
         });
         heroActionLabel = (TextView) heroAction.getChildAt(1);
         heroAction.setOnFocusChangeListener((view, focused) -> {
-            heroAction.setBackground(pill(focused ? 0xFF92D6FF : BLUE, focused));
-            ((TvUi.Icon) heroAction.getChildAt(0)).color(BG);
-            heroActionLabel.setTextColor(BG);
+            heroAction.setBackground(pill(focused ? theme.highlightFocused : theme.highlight, focused));
+            ((TvUi.Icon) heroAction.getChildAt(0)).color(theme.background);
+            heroActionLabel.setTextColor(theme.background);
         });
         heroAction.getOnFocusChangeListener().onFocusChange(heroAction, false);
-        LinearLayout actions = new LinearLayout(activity);
-        actions.setGravity(Gravity.CENTER_VERTICAL);
-        actions.addView(heroAction);
+        heroActions = new LinearLayout(activity);
+        heroActions.setGravity(Gravity.CENTER_VERTICAL);
+        heroActions.addView(heroAction);
         heroInfo = TvUi.iconButton(activity, k * .8f, "", "", v -> {
             if (pinnedOptions != null) pinnedOptions.run();
             else {
@@ -413,10 +446,10 @@ final class KodiHomeView extends FrameLayout {
         heroInfo.setContentDescription(Ui.tr("Detalhes", "Details"));
         LinearLayout.LayoutParams infoArea = new LinearLayout.LayoutParams(WRAP, WRAP);
         infoArea.leftMargin = scale(14);
-        actions.addView(heroInfo, infoArea);
+        heroActions.addView(heroInfo, infoArea);
         LinearLayout.LayoutParams actionArea = new LinearLayout.LayoutParams(WRAP, WRAP);
         actionArea.topMargin = scale(12);
-        copy.addView(actions, actionArea);
+        copy.addView(heroActions, actionArea);
 
         rows = new LinearLayout(activity);
         rows.setOrientation(LinearLayout.VERTICAL);
@@ -442,7 +475,7 @@ final class KodiHomeView extends FrameLayout {
         addView(menuScrim, new LayoutParams(MATCH, MATCH));
 
         menu = new FrameLayout(activity);
-        menu.setBackground(TvUi.round(0xEA151A23, scale(32)));
+        menu.setBackground(TvUi.round(theme.menu, scale(32)));
         menu.setPadding(0, scale(10), 0, scale(10));
         menuItems = new LinearLayout(activity);
         menuItems.setOrientation(LinearLayout.VERTICAL);
@@ -481,7 +514,7 @@ final class KodiHomeView extends FrameLayout {
             homeMenuItem = addDestination("home", "home", Ui.tr("Início", "Home"), true, false, this::returnHome);
             addDestination("discover", "play", Ui.tr("Descobrir", "Discover"), false, false,
                     () -> openBrowse(Browse.DISCOVER));
-            addDestination("watchlist", "check", Ui.tr("Minha lista", "My list"), true, true, this::openMyList);
+            addDestination("watchlist", "check", Ui.tr("Minha lista", "My list"), false, true, this::openMyList);
             addDestination("services", "tv", Ui.tr("Meus serviços", "My Services"), false, false,
                     () -> openBrowse(Browse.SERVICES));
             addDestination("genres", "apps", Ui.tr("Gêneros", "Genres"), false, false,
@@ -494,10 +527,10 @@ final class KodiHomeView extends FrameLayout {
                 });
             }
             addMenuItem("layout", Ui.tr("Visual dos catálogos", "Catalog Layout"), false, false, this::chooseLayout);
-            addMenuItem("settings", Ui.tr("Configurações", "Settings"), false, false, this::openSettings);
+            addMenuItem("settings", Ui.tr("Configurações", "Settings"), true, false, this::openSettings);
             setMenuExpanded(false);
             recs = Recs.get(activity);
-            upNext = new UpNext(activity, this::showContinueWatching);
+            upNext = new UpNext(activity, this::scheduleContinueWatching);
             recs.addListener(recListener);
         }
         page = new Page("", "home", "home");
@@ -506,16 +539,11 @@ final class KodiHomeView extends FrameLayout {
     }
 
     void resume() {
+        boolean entering = !resumed;
         resumed = true;
         AccountState resumedOwner = NoiroAccount.current();
         if (!owner.owns(resumedOwner.authKey, resumedOwner.uid)) cancelTrailer();
-        boolean savedLayout = !resultLandscapeOnly
-                && activity.getSharedPreferences("home-layout", Activity.MODE_PRIVATE).getBoolean("posters", false);
-        if (posters != savedLayout) {
-            posters = savedLayout;
-            resizeCatalogs();
-            discoverRetry.evictAll();
-        }
+        applySavedCatalogLayout();
         heroVersion.resume();
         if (resultOpener != null) {
             owner = NoiroAccount.current();
@@ -526,19 +554,36 @@ final class KodiHomeView extends FrameLayout {
             queueDiscoverLookup();
             return;
         }
-        upNext.resume();
-        recs.refreshIfStale();
-        AccountState current = NoiroAccount.current();
+        AccountState current = resumedOwner;
+        int updatedProfileChanges = StudioHome.profileChanges();
+        boolean profilesChanged = profileChanges != updatedProfileChanges;
+        profileChanges = updatedProfileChanges;
         String selected = NoiroAccount.ready() ? StudioHome.selection(activity, current) : "main";
-        if (!catalogOwnerCurrent(owner) || !profile.equals(selected)
-                || loadedPublicCatalogs != usingPublicCatalogs() || loadedCloud != NoiroAccount.ready()) {
+        boolean sameOwner = catalogOwnerCurrent(owner);
+        boolean sameProfile = profile.equals(selected);
+        boolean reload = !homeLoaded || !sameOwner || !sameProfile
+                || loadedPublicCatalogs != usingPublicCatalogs() || loadedCloud != NoiroAccount.ready();
+        if (!entering && !reload) {
+            if (waitingForContinue) showContinueWatching();
+            return;
+        }
+        if (reload) {
+            CatalogRow continuing = sameOwner && sameProfile && activeRow != null
+                    && HomeRowOrder.continuing(activeRow.key) ? activeRow : null;
             owner = current;
             profile = selected;
             profiles.clear();
-            load();
-        } else if (history.isEmpty() && android.os.SystemClock.elapsedRealtime() - checkedAt > 60_000) {
-            refreshCloud();
+            if (!homeLoaded || !sameOwner || !sameProfile) beginHomeOpening();
+            load(continuing);
+        } else if (history.isEmpty()) {
+            showContinueWatching();
+            if (readHomeCatalogOrganization()) arrangeHomeCatalogViews();
+            refreshLocalPlexRows();
+            if (profilesChanged || loadedEditorRevision != StudioHome.editorRevision()
+                    || android.os.SystemClock.elapsedRealtime() - checkedAt > 60_000) refreshCloud();
         }
+        upNext.resume();
+        recs.refreshIfStale();
         if (isMyList()) refreshMyList();
         setMenuExpanded(menuOpen);
         if (heroCard != null) refreshVersionBadge(heroCard, heroDetails.get(heroCacheKey(heroCard)));
@@ -550,6 +595,7 @@ final class KodiHomeView extends FrameLayout {
         resumed = false;
         cancelTrailer();
         removeCallbacks(loadVisibleDiscover);
+        removeCallbacks(updateContinueRow);
         heroVersion.pause();
         if (upNext != null) upNext.pause();
     }
@@ -560,6 +606,9 @@ final class KodiHomeView extends FrameLayout {
         generation++;
         artworkEpoch++;
         removeCallbacks(loadVisibleDiscover);
+        removeCallbacks(updateContinueRow);
+        removeCallbacks(focusFirstCatalog);
+        endHomeOpening();
         heroVersion.destroy();
         if (upNext != null) upNext.destroy();
         if (recs != null) recs.removeListener(recListener);
@@ -608,11 +657,12 @@ final class KodiHomeView extends FrameLayout {
     }
 
     void setResultLandscapeOnly() {
-        resultLandscapeOnly = true;
-        if (posters) {
-            posters = false;
-            resizeCatalogs();
-        }
+        setResultLandscapeOnly(true);
+    }
+
+    void setResultLandscapeOnly(boolean landscapeOnly) {
+        resultLandscapeOnly = landscapeOnly;
+        applySavedCatalogLayout();
         setMenuExpanded(menuOpen);
     }
 
@@ -663,7 +713,7 @@ final class KodiHomeView extends FrameLayout {
             area.topMargin = scale(52);
             area.rightMargin = scale(190);
             backdrop.setLayoutParams(area);
-            backdrop.setBackground(TvUi.round(BG, scale(20)));
+            backdrop.setBackground(TvUi.round(theme.background, scale(20)));
         } else {
             backdrop.setLayoutParams(backdropArea);
             backdrop.setBackground(null);
@@ -714,6 +764,12 @@ final class KodiHomeView extends FrameLayout {
         while (back()) { /* Return to the last position on Home. */ }
     }
 
+    void reopenHome() {
+        returnHome();
+        beginHomeOpening();
+        showContinueWatching();
+    }
+
     boolean back() {
         cancelTrailer();
         if (menuOpen) {
@@ -740,7 +796,12 @@ final class KodiHomeView extends FrameLayout {
         if (page.heroFocus == null || !page.heroFocus.isShown() || !page.heroFocus.requestFocus()) {
             selectRow(activeRow, false);
         } else showNextCatalog();
-        if (history.isEmpty() && checkedAt == 0) refreshCloud();
+        if (history.isEmpty()) {
+            if (readHomeCatalogOrganization()) arrangeHomeCatalogViews();
+            rememberRows();
+            refreshLocalPlexRows();
+            if (checkedAt == 0) refreshCloud();
+        }
         return true;
     }
 
@@ -813,7 +874,7 @@ final class KodiHomeView extends FrameLayout {
     private void styleMenuItem(LinearLayout item) {
         boolean focused = item.hasFocus();
         boolean selected = item == menuDestinations.get(activeDestination());
-        int color = focused ? 0xFF151A23 : selected ? 0xFF92D6FF : 0xFFADB4C0;
+        int color = focused ? (theme.menu | 0xFF000000) : selected ? theme.highlightFocused : 0xFFADB4C0;
         item.setBackground(focused ? TvUi.round(TvUi.INK, scale(18))
                 : selected ? TvUi.round(0xFF24364A, scale(18)) : null);
         View icon = item.getChildAt(0);
@@ -832,7 +893,8 @@ final class KodiHomeView extends FrameLayout {
             LinearLayout item = (LinearLayout) menuItems.getChildAt(i);
             boolean[] position = (boolean[]) item.getTag();
             boolean visible = expanded || position[0];
-            if (profileButton != null && item == profileButton.getParent()) visible &= profiles.size() > 1;
+            if (profileButton != null && item == profileButton.getParent())
+                visible &= AppIdentity.appFirst(activity) ? NoiroAccount.ready() : profiles.size() > 1;
             if (item == menuDestinations.get("discover") || item == menuDestinations.get("services")
                     || item == menuDestinations.get("genres")) visible &= profile.equals("main");
             if (AppIdentity.standalone(activity) && !NoiroAccount.ready()
@@ -890,14 +952,9 @@ final class KodiHomeView extends FrameLayout {
         }
         if (destination.section.equals(activeDestination()) && page.path.endsWith("/" + destination.section)) return;
         returnHome();
-        List<StudioHome.Row> homeRows = new ArrayList<>();
-        for (String key : plexOrder.keySet()) {
-            CatalogRow row = (CatalogRow) sections.get(key);
-            if (row != null) homeRows.add(row.model);
-        }
         enterPage(destination.label(), "home", destination.section, destination.section);
         showHero(null, "");
-        List<StudioHome.Row> catalog = browseRows(homeRows, destination);
+        List<StudioHome.Row> catalog = browseRows(plexHomeCatalogs, destination);
         if (!catalog.isEmpty()) {
             renderPage(catalog);
             return;
@@ -1072,7 +1129,8 @@ final class KodiHomeView extends FrameLayout {
 
     private boolean canBrowse(CatalogRow row) {
         String key = row.key;
-        return !page.media || key.equals("continue")
+        if (homeCatalogOrganizerPage() && catalogOrganization.hides(sections.keySet(), key)) return false;
+        return !page.media || HomeRowOrder.continuing(key)
                 || key.startsWith("plex:pms:") || key.startsWith("studio:");
     }
 
@@ -1086,7 +1144,7 @@ final class KodiHomeView extends FrameLayout {
 
     private void chooseLayout() {
         String[] choices = {Ui.tr("Horizontal", "Landscape"), Ui.tr("Pôsteres", "Posters")};
-        new AlertDialog.Builder(activity, R.style.Noiro_MenuDialog)
+        AlertDialog.Builder layoutDialog = new AlertDialog.Builder(activity, R.style.Noiro_MenuDialog)
                 .setTitle(Ui.tr("Visual dos catálogos", "Catalog Layout"))
                 .setSingleChoiceItems(choices, posters ? 1 : 0, (dialog, choice) -> {
                     dialog.dismiss();
@@ -1100,24 +1158,224 @@ final class KodiHomeView extends FrameLayout {
                         queueDiscoverLookup();
                     }
                     leaveMenu();
-                }).setOnCancelListener(dialog -> leaveMenu()).show();
+                }).setOnCancelListener(cancelled -> leaveMenu());
+        if (homeCatalogOrganizerPage()) {
+            layoutDialog.setNeutralButton(organizerText(R.string.home_catalog_organize), (layout, which) -> {
+                if (readHomeCatalogOrganization()) arrangeHomeCatalogViews();
+                showHomeCatalogOrganizer(catalogOrganizationScope, "");
+            });
+        }
+        layoutDialog.show();
     }
 
-    private int catalogTop() { return posters ? POSTER_ROW_TOP : ROW_TOP; }
+    private String organizerText(int resource) { return Ui.string(activity, resource); }
 
-    private void resizeCatalogs() {
+    private boolean homeCatalogOrganizerPage() {
+        return resultOpener == null && history.isEmpty() && !page.media && AppIdentity.appFirst(activity);
+    }
+
+    private String currentCatalogOrganizationScope() {
+        if (!AppIdentity.appFirst(activity) || !catalogOwnerCurrent(owner)) return "";
+        String selected = NoiroAccount.ready() ? StudioHome.selection(activity, owner) : "main";
+        if (!profile.equals(selected)) return "";
+        NoiroIdentityState nativeOwner = NoiroIdentity.current();
+        return HomeCatalogOrganizer.scope(owner.signedIn() ? owner.uid : "",
+                nativeOwner.valid(NoiroIdentity.now()) ? nativeOwner.userId : "", selected);
+    }
+
+    private boolean readHomeCatalogOrganization() {
+        String scope = currentCatalogOrganizationScope();
+        if (scope.equals(catalogOrganizationScope)) return false;
+        catalogOrganizationScope = scope;
+        catalogOrganization = HomeCatalogOrganizer.read(activity, scope);
+        return true;
+    }
+
+    private boolean organizerCurrent(String scope) {
+        return resumed && !activity.isFinishing() && !activity.isDestroyed() && homeCatalogOrganizerPage()
+                && !scope.isEmpty() && scope.equals(catalogOrganizationScope)
+                && scope.equals(currentCatalogOrganizationScope());
+    }
+
+    private List<String> homeCatalogSlots() {
+        List<String> slots = new ArrayList<>();
+        for (String key : sections.keySet()) if (HomeCatalogOrganizer.editable(key)) slots.add(key);
+        slots.sort(this::compareSlots);
+        return slots;
+    }
+
+    private void showHomeCatalogOrganizer(String scope, String selection) {
+        if (!organizerCurrent(scope)) { leaveMenu(); return; }
+        List<String> slots = homeCatalogSlots();
+        String[] labels = new String[slots.size()];
+        for (int i = 0; i < slots.size(); i++) {
+            String slot = slots.get(i);
+            String name = ((CatalogRow) sections.get(slot)).displayName();
+            labels[i] = catalogOrganization.hides(slots, slot)
+                    ? String.format(organizerText(R.string.home_catalog_hidden_item), name) : name;
+        }
+        AlertDialog.Builder builder = new AlertDialog.Builder(activity, R.style.Noiro_MenuDialog)
+                .setTitle(organizerText(R.string.home_catalog_organize))
+                .setNeutralButton(organizerText(R.string.home_catalog_reset), (dialog, which) ->
+                        saveHomeCatalogOrganizer(scope, HomeCatalogOrganizer.DEFAULT, ""))
+                .setNegativeButton(R.string.native_account_back, (dialog, which) -> leaveMenu())
+                .setOnCancelListener(dialog -> leaveMenu());
+        if (slots.isEmpty()) builder.setMessage(organizerText(R.string.home_catalog_empty));
+        else builder.setItems(labels, (dialog, which) -> showHomeCatalogActions(scope, slots.get(which)));
+        AlertDialog organizer = builder.show();
+        if (!slots.isEmpty()) organizer.getListView().setSelection(Math.max(0, slots.indexOf(selection)));
+    }
+
+    private void showHomeCatalogActions(String scope, String slot) {
+        if (!organizerCurrent(scope)) { leaveMenu(); return; }
+        List<String> available = homeCatalogSlots();
+        if (!available.contains(slot)) { showHomeCatalogOrganizer(scope, ""); return; }
+        List<String> tier = new ArrayList<>();
+        for (String candidate : available) if (priority(slot) == priority(candidate)) tier.add(candidate);
+        int index = tier.indexOf(slot);
+        List<Integer> actions = new ArrayList<>();
+        if (index > 0) actions.add(R.string.home_catalog_move_up);
+        if (index + 1 < tier.size()) actions.add(R.string.home_catalog_move_down);
+        if (catalogOrganization.markedHidden(slot)) actions.add(R.string.home_catalog_show);
+        else if (catalogOrganization.canHide(available, slot)) actions.add(R.string.home_catalog_hide);
+        actions.add(R.string.home_catalog_rename);
+        if (catalogOrganization.renamed(slot)) actions.add(R.string.home_catalog_clear_name);
+        String[] labels = new String[actions.size()];
+        for (int i = 0; i < actions.size(); i++) labels[i] = organizerText(actions.get(i));
+        AlertDialog.Builder builder = new AlertDialog.Builder(activity, R.style.Noiro_MenuDialog)
+                .setTitle(((CatalogRow) sections.get(slot)).displayName())
+                .setNegativeButton(R.string.native_account_back, (dialog, which) -> showHomeCatalogOrganizer(scope, slot))
+                .setOnCancelListener(dialog -> showHomeCatalogOrganizer(scope, slot));
+        builder.setItems(labels, (dialog, which) -> {
+            int action = actions.get(which);
+            List<String> current = homeCatalogSlots();
+            if (!current.contains(slot)) { showHomeCatalogOrganizer(scope, ""); return; }
+            if (action == R.string.home_catalog_rename) { renameHomeCatalog(scope, slot); return; }
+            HomeCatalogOrganizer changed;
+            if (action == R.string.home_catalog_move_up || action == R.string.home_catalog_move_down) {
+                current.removeIf(candidate -> priority(slot) != priority(candidate));
+                changed = catalogOrganization.move(current, slot, action == R.string.home_catalog_move_up ? -1 : 1);
+            } else if (action == R.string.home_catalog_clear_name) {
+                changed = catalogOrganization.rename(current, slot, "");
+            } else changed = catalogOrganization.visibility(current, slot, action == R.string.home_catalog_show);
+            saveHomeCatalogOrganizer(scope, changed, slot);
+        });
+        builder.show();
+    }
+
+    private void renameHomeCatalog(String scope, String slot) {
+        if (!organizerCurrent(scope)) { leaveMenu(); return; }
+        CatalogRow row = (CatalogRow) sections.get(slot);
+        if (row == null) { showHomeCatalogOrganizer(scope, ""); return; }
+        EditText input = new EditText(activity);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        input.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        input.setText(row.displayName());
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(HomeCatalogOrganizer.NAME_LIMIT)});
+        input.setSelection(input.length());
+        AlertDialog editor = new AlertDialog.Builder(activity, R.style.Noiro_MenuDialog)
+                .setTitle(organizerText(R.string.home_catalog_rename)).setView(input)
+                .setPositiveButton(R.string.home_catalog_save, null)
+                .setNegativeButton(android.R.string.cancel, (dialog, which) -> showHomeCatalogActions(scope, slot))
+                .setOnCancelListener(dialog -> showHomeCatalogActions(scope, slot)).create();
+        editor.setOnShowListener(shown -> {
+            input.requestFocus();
+            editor.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+                String title = input.getText().toString().trim();
+                if (title.isEmpty() || title.length() > HomeCatalogOrganizer.NAME_LIMIT || title.matches("(?s).*\\p{Cntrl}.*")) {
+                    input.setError(organizerText(R.string.home_catalog_invalid_name));
+                    return;
+                }
+                editor.dismiss();
+                saveHomeCatalogOrganizer(scope, catalogOrganization.rename(homeCatalogSlots(), slot, title), slot);
+            });
+            input.setOnEditorActionListener((view, action, event) -> {
+                if (action != EditorInfo.IME_ACTION_DONE) return false;
+                editor.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                return true;
+            });
+        });
+        editor.show();
+    }
+
+    private void saveHomeCatalogOrganizer(String scope, HomeCatalogOrganizer changed, String selection) {
+        if (!organizerCurrent(scope)) { leaveMenu(); return; }
+        if (changed.save(activity, scope)) {
+            catalogOrganization = changed;
+            arrangeHomeCatalogViews();
+        } else Toast.makeText(activity, organizerText(R.string.home_catalog_save_failed), Toast.LENGTH_SHORT).show();
+        showHomeCatalogOrganizer(scope, selection);
+    }
+
+    private void arrangeHomeCatalogViews() {
+        if (resultOpener != null || !history.isEmpty()) return;
+        List<CatalogRow> ordered = new ArrayList<>();
+        List<Integer> positions = new ArrayList<>();
+        for (int i = 0; i < rows.getChildCount(); i++) {
+            View child = rows.getChildAt(i);
+            if (child instanceof CatalogRow) { ordered.add((CatalogRow) child); positions.add(i); }
+        }
+        ordered.sort((left, right) -> compareSlots(left.key, right.key));
+        View focus = findFocus();
+        boolean previous = keepHero;
+        keepHero = true;
+        try {
+            for (int i = 0; i < ordered.size(); i++) {
+                CatalogRow child = ordered.get(i);
+                child.heading.setText(child.displayName());
+                int position = positions.get(i);
+                if (rows.getChildAt(position) == child) continue;
+                rows.removeView(child);
+                rows.addView(child, position);
+            }
+            if (focus != null && focus != findFocus() && focus.isShown()) focus.requestFocus();
+        } finally {
+            keepHero = previous;
+        }
+        rememberRows();
+        updateHeroSource();
+    }
+
+    private int catalogTop() {
+        int height = activeRow == null ? catalogRowHeight(Collections.emptyList()) : catalogRowHeight(activeRow.titles);
+        return height == POSTER_HEIGHT ? POSTER_ROW_TOP : ROW_TOP;
+    }
+
+    private void applySavedCatalogLayout() {
+        boolean savedLayout = !resultLandscapeOnly
+                && activity.getSharedPreferences("home-layout", Activity.MODE_PRIVATE).getBoolean("posters", false);
+        if (posters == savedLayout) return;
+        posters = savedLayout;
+        resizeCatalogs();
+        discoverRetry.evictAll();
+        if (activeRow != null) activeRow.loadVisibleCards();
+    }
+
+    private void positionCatalogArea() {
+        int top = catalogTop();
         LayoutParams position = (LayoutParams) rows.getLayoutParams();
-        position.topMargin = scale(catalogTop());
-        rows.setLayoutParams(position);
+        int rowTop = scale(top);
+        if (position.topMargin != rowTop) {
+            position.topMargin = rowTop;
+            rows.setLayoutParams(position);
+        }
         if (resultFocusDetails != null) {
             LayoutParams details = (LayoutParams) resultFocusDetails.getLayoutParams();
-            details.topMargin = scale(catalogTop() - FOCUS_DETAILS_HEIGHT - FOCUS_DETAILS_GAP);
-            resultFocusDetails.setLayoutParams(details);
+            int detailsTop = scale(top - FOCUS_DETAILS_HEIGHT - FOCUS_DETAILS_GAP);
+            if (details.topMargin != detailsTop) {
+                details.topMargin = detailsTop;
+                resultFocusDetails.setLayoutParams(details);
+            }
         }
+    }
+
+    private void resizeCatalogs() {
+        positionCatalogArea();
         for (Map.Entry<TvUi.CatalogTile, StudioHome.Card> item : titleTiles.entrySet()) {
             TvUi.CatalogTile tile = item.getKey();
             StudioHome.Card card = item.getValue();
-            if ((!card.title() && card.savedTitle == null) || tile.getParent() == null) continue;
+            if ((!card.title() && !card.type.equals("season") && card.savedTitle == null) || tile.getParent() == null) continue;
             View cell = (View) tile.getParent();
             ViewGroup.LayoutParams area = cell.getLayoutParams();
             area.width = scale(cardWidth(card));
@@ -1135,7 +1393,7 @@ final class KodiHomeView extends FrameLayout {
     private void resizeRow(CatalogRow row) {
         View scroll = (View) row.cards.getParent();
         ViewGroup.LayoutParams size = scroll.getLayoutParams();
-        size.height = scale(posters ? POSTER_HEIGHT : CARD_HEIGHT);
+        size.height = scale(catalogRowHeight(row.titles));
         scroll.setLayoutParams(size);
     }
 
@@ -1168,6 +1426,16 @@ final class KodiHomeView extends FrameLayout {
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         int key = event.getKeyCode();
+        boolean direction = key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT
+                || key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN;
+        if (event.getAction() == KeyEvent.ACTION_DOWN && (direction || key == KeyEvent.KEYCODE_DPAD_CENTER
+                || key == KeyEvent.KEYCODE_ENTER || key == KeyEvent.KEYCODE_MENU)) {
+            hasNavigated = true;
+            if (waitingForContinue) {
+                endHomeOpening();
+                queueFirstCatalogFocus();
+            }
+        }
         if (key == KeyEvent.KEYCODE_MENU) {
             View focused = findFocus();
             if (focused != null && focused.isLongClickable()) {
@@ -1176,14 +1444,8 @@ final class KodiHomeView extends FrameLayout {
                 return true;
             }
         }
-        if (event.getAction() == KeyEvent.ACTION_DOWN &&
-                (key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER)) hasNavigated = true;
-        if (key != KeyEvent.KEYCODE_DPAD_LEFT && key != KeyEvent.KEYCODE_DPAD_RIGHT
-                && key != KeyEvent.KEYCODE_DPAD_UP && key != KeyEvent.KEYCODE_DPAD_DOWN) {
-            return super.dispatchKeyEvent(event);
-        }
+        if (!direction) return super.dispatchKeyEvent(event);
         if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
-        hasNavigated = true;
         View focused = findFocus();
         if (focused != null && inside(focused, menuItems)) {
             int index = menuItems.indexOfChild(focused);
@@ -1251,9 +1513,10 @@ final class KodiHomeView extends FrameLayout {
         if (old != null) old.parkArtwork();
     }
 
-    private void load() {
+    private void load(CatalogRow continuing) {
         cancelTrailer();
         generation++;
+        homeLoaded = true;
         loadedPublicCatalogs = usingPublicCatalogs();
         loadedCloud = NoiroAccount.ready();
         parkArtwork(null, null);
@@ -1262,7 +1525,10 @@ final class KodiHomeView extends FrameLayout {
         history.clear();
         sections.clear();
         sectionKeys.clear();
+        readHomeCatalogOrganization();
         plexOrder.clear();
+        plexHomeCatalogs = Collections.emptyList();
+        hiddenPlexCatalogs = Collections.emptySet();
         studioOrder.clear();
         positions.evictAll();
         plexWideArtwork.clear();
@@ -1290,6 +1556,13 @@ final class KodiHomeView extends FrameLayout {
         setMenuExpanded(false);
         profileButton.setText(profileName());
         showHero(null, "");
+        if (continuing != null) {
+            sections.put(continuing.key, continuing);
+            rows.addView(continuing);
+            activeRow = continuing;
+        }
+        continueLoading.setVisibility(waitingForContinue && activeRow == null ? VISIBLE : GONE);
+        upNext.selectionChanged();
         refreshCloud();
         showContinueWatching();
         showRecommendations();
@@ -1306,6 +1579,7 @@ final class KodiHomeView extends FrameLayout {
         if (!history.isEmpty()) return;
         checkedAt = android.os.SystemClock.elapsedRealtime();
         int gen = beginCatalogRefresh();
+        int editorRevision = StudioHome.editorRevision();
         AccountState expected = owner;
         String selected = profile;
         boolean cloud = NoiroAccount.ready();
@@ -1327,7 +1601,7 @@ final class KodiHomeView extends FrameLayout {
                     if (verified == null && !selected.equals("main") && !available.isEmpty()) {
                         StudioHome.select(activity, expected, "main");
                         profile = "main";
-                        load();
+                        load(null);
                     } else {
                         profileButton.setText(profileName());
                         ((View) profileButton.getParent()).setContentDescription(profileName());
@@ -1336,7 +1610,11 @@ final class KodiHomeView extends FrameLayout {
                 });
                 if (verified == null && !selected.equals("main")) return;
                 StudioHome.Home home = StudioHome.read(expected, selected);
-                main(gen, expected, () -> applyStudio(home, gen, expected, selected));
+                main(gen, expected, () -> {
+                    if (loadedEditorRevision != editorRevision) studioEditedGeneration = gen;
+                    loadedEditorRevision = editorRevision;
+                    applyStudio(home, gen, expected, selected);
+                });
             } catch (Exception ignored) {
                 // Preserve a known custom Home. Public metadata can still fill an unconfigured Main profile.
                 main(gen, expected, () -> {
@@ -1350,9 +1628,11 @@ final class KodiHomeView extends FrameLayout {
             try {
                 List<StudioHome.Row> plex = StudioHome.plex(expected, "");
                 main(gen, expected, () -> {
+                    if (!NoiroAccount.ready() || !selected.equals(profile)) return;
                     updateStreamingArtwork(plex);
                     updateDiscoverArtwork(StudioHome.discoverArtwork(plex));
-                    applyPlexRows(plex);
+                    plexHomeCatalogs = plex;
+                    applyPlexRows(PlexRowVisibility.hidden(activity, expected, selected));
                 });
             } catch (Exception ignored) {
                 // Plex is optional and has independent access from Studio.
@@ -1402,11 +1682,21 @@ final class KodiHomeView extends FrameLayout {
         });
     }
 
-    private void applyPlexRows(List<StudioHome.Row> catalogs) {
+    private void refreshLocalPlexRows() {
+        if (!"main".equals(profile) || !StudioHome.current(owner) || !NoiroAccount.ready()) return;
+        Set<String> hidden = PlexRowVisibility.hidden(activity, owner, profile);
+        if (!hidden.equals(hiddenPlexCatalogs)) applyPlexRows(hidden);
+    }
+
+    private void applyPlexRows(Set<String> hidden) {
+        hiddenPlexCatalogs = hidden;
         Map<String, StudioHome.Row> incoming = new LinkedHashMap<>();
-        for (StudioHome.Row row : catalogs) incoming.put("plex:" + row.catalogId, row);
+        for (StudioHome.Row row : plexHomeCatalogs) incoming.put("plex:" + row.catalogId, row);
         refreshOrder(plexOrder, incoming.keySet());
-        for (Map.Entry<String, StudioHome.Row> entry : incoming.entrySet()) put(entry.getKey(), entry.getValue());
+        for (Map.Entry<String, StudioHome.Row> entry : incoming.entrySet()) {
+            if (hidden.contains(entry.getValue().plexId)) removeSection(entry.getKey());
+            else put(entry.getKey(), entry.getValue());
+        }
         rememberRows();
     }
 
@@ -1470,7 +1760,7 @@ final class KodiHomeView extends FrameLayout {
             if (entry instanceof StudioHome.Row) incoming.add("studio:group:" + ((StudioHome.Row) entry).catalogId);
             else incoming.add("studio:row:" + ((StudioHome.Card) entry).id);
         }
-        refreshOrder(studioOrder, incoming);
+        applyPublishedStudioOrder(incoming);
         for (StudioHome.Row row : home.rows) put("studio:group:" + row.catalogId, row);
         for (StudioHome.Card card : home.catalogs) {
             String slot = "studio:row:" + card.id;
@@ -1488,7 +1778,25 @@ final class KodiHomeView extends FrameLayout {
         requestPublicFallback(gen, expected, selected);
     }
 
+    private void applyPublishedStudioOrder(java.util.Set<String> incoming) {
+        Map<String, Integer> published = new LinkedHashMap<>();
+        for (String slot : incoming) published.put(slot, published.size());
+        if (studioOrder.equals(published)) return;
+        for (String slot : studioOrder.keySet()) if (!published.containsKey(slot)) removeSection(slot);
+        studioOrder.clear();
+        studioOrder.putAll(published);
+        List<String> visible = new ArrayList<>(sections.keySet());
+        visible.sort(this::compareSlots);
+        // Moving existing children retains the active row, its selected card and the hero.
+        for (String slot : visible) rows.bringChildToFront(sections.get(slot));
+    }
+
     private void chooseProfile() {
+        if (AppIdentity.appFirst(activity)) {
+            leaveMenu();
+            activity.startActivity(new Intent(activity, ViewerProfilesActivity.class));
+            return;
+        }
         if (profiles.isEmpty()) {
             refreshCloud();
             Toast.makeText(activity, Ui.tr("Carregando perfis…", "Loading profiles…"), Toast.LENGTH_SHORT).show();
@@ -1513,7 +1821,8 @@ final class KodiHomeView extends FrameLayout {
                     }
                     profile = choices.get(index).id;
                     StudioHome.select(activity, expected, profile);
-                    load();
+                    beginHomeOpening();
+                    load(null);
                 }).setOnCancelListener(dialog -> leaveMenu()).show();
     }
 
@@ -1522,9 +1831,73 @@ final class KodiHomeView extends FrameLayout {
         return profile.equals("main") ? "Main" : Ui.tr("Perfil", "Profile");
     }
 
+    private void beginHomeOpening() {
+        // The first visible row is decided by the feed, or by explicit remote navigation.
+        waitingForContinue = owner.signedIn()
+                && (AppIdentity.standalone(activity) || NoiroAccount.ready());
+    }
+
+    private void endHomeOpening() {
+        waitingForContinue = false;
+        continueLoading.setVisibility(GONE);
+    }
+
+    private boolean openingMembershipPending() {
+        if (!AppIdentity.standalone(activity)) return false;
+        SupporterDiscovery.Status status = NoiroAccount.supporterStatus();
+        return status == SupporterDiscovery.Status.UNCHECKED || status == SupporterDiscovery.Status.CHECKING;
+    }
+
+    private void queueFirstCatalogFocus() {
+        if (waitingForContinue || activeRow != null) return;
+        removeCallbacks(focusFirstCatalog);
+        postOnAnimation(focusFirstCatalog);
+    }
+
+    private void focusFirstAvailableCatalog() {
+        if (!resumed || waitingForContinue || activeRow != null || !history.isEmpty()) return;
+        CatalogRow first = findCatalog(0, 1);
+        if (first != null) activateAfterRefresh(first);
+    }
+
+    private void scheduleContinueWatching() {
+        if (!resumed) return;
+        if (waitingForContinue) showContinueWatching();
+        else {
+            removeCallbacks(updateContinueRow);
+            postOnAnimation(updateContinueRow);
+        }
+    }
+
     private void showContinueWatching() {
-        if (!history.isEmpty() || !profile.equals("main")) return;
-        putPicks("continue", Ui.tr("Continue assistindo", "Continue Watching"), upNext.items());
+        removeCallbacks(updateContinueRow);
+        if (!history.isEmpty()) return;
+        Map<String, List<Recs.Pick>> groups = new LinkedHashMap<>();
+        for (Recs.Pick pick : upNext.items()) {
+            if (profile.equals(pick.continuing.viewer)) {
+                groups.computeIfAbsent(pick.continuing.group, key -> new ArrayList<>()).add(pick);
+            }
+        }
+        String label = Ui.tr("Continue assistindo", "Continue Watching");
+        java.util.Set<String> current = new java.util.HashSet<>();
+        int index = 0;
+        CatalogRow first = null;
+        for (Map.Entry<String, List<Recs.Pick>> group : groups.entrySet()) {
+            String slot = group.getKey().isEmpty() ? "continue" : "continue:" + index++;
+            current.add(slot);
+            putPicks(slot, group.getKey().isEmpty() ? label : label + " · " + group.getKey(), group.getValue());
+            if (first == null) first = (CatalogRow) sections.get(slot);
+        }
+        for (String slot : new ArrayList<>(sections.keySet())) {
+            if (HomeRowOrder.continuing(slot) && !current.contains(slot)) removeSection(slot);
+        }
+        rememberRows();
+        if (waitingForContinue && openingMembershipPending()) return;
+        if (waitingForContinue && first != null && !menuOpen && !page.media) {
+            endHomeOpening();
+            if (activeRow != first || !first.hasFocus()) selectRow(first, true);
+        } else if (waitingForContinue && !upNext.loading()) endHomeOpening();
+        queueFirstCatalogFocus();
     }
 
     private void showRecommendations() {
@@ -1542,7 +1915,7 @@ final class KodiHomeView extends FrameLayout {
                     ? (pick.imdb.isEmpty() ? "tmdb:" + pick.id : pick.imdb) : pick.continuing.id;
             StudioHome.Card card = new StudioHome.Card(id, pick.title, pick.kind.equals("tv") ? "series" : "movie",
                     titleArtwork(pick.poster, Tmdb.POSTER), titleArtwork(pick.backdrop, Tmdb.BACKDROP),
-                    titleArtwork(pick.logo, Tmdb.BACKDROP), "", "", false, null);
+                    titleArtwork(pick.logo, Tmdb.BACKDROP), "", "", false, false, null, pick.hero);
             if (mapping.putIfAbsent(card.key(), pick) == null) row.cards.add(card);
         }
         put(key, row, mapping);
@@ -1554,8 +1927,9 @@ final class KodiHomeView extends FrameLayout {
     }
 
     private void showNextCatalog() {
+        positionCatalogArea();
         CatalogRow next = activeRow == null ? null : findCatalog(rows.indexOfChild(activeRow) + 1, 1);
-        nextCatalog.setText(next == null ? "" : next.name);
+        nextCatalog.setText(next == null ? "" : next.displayName());
     }
 
     private void put(String slot, StudioHome.Row row) { put(slot, row, new LinkedHashMap<>()); }
@@ -1578,8 +1952,11 @@ final class KodiHomeView extends FrameLayout {
         rows.addView(view, index);
         sections.put(slot, view);
         if (old != null) view.restore(old.position());
-        boolean firstOnStartup = index == 0 && !hasNavigated && !menuOpen;
-        if (canBrowse(view) && (replacingActive || activeRow == null || firstOnStartup)) activateAfterRefresh(view);
+        boolean firstResult = resultOpener != null && (activeRow == null || index == 0 && !hasNavigated && !menuOpen);
+        if (canBrowse(view)) {
+            if (replacingActive || firstResult) activateAfterRefresh(view);
+            else queueFirstCatalogFocus();
+        }
         if (old != null) rows.removeView(old);
         rememberRows();
     }
@@ -1602,6 +1979,7 @@ final class KodiHomeView extends FrameLayout {
     }
 
     private StudioHome.Row keepCardOrder(String slot, CatalogRow old, StudioHome.Row row) {
+        if (studioEditedGeneration == generation && slot.startsWith("studio:")) return row;
         StudioHome.Row stable = new StudioHome.Row(row.name, row.discover);
         stable.catalogId = row.catalogId;
         stable.freeToWatch = row.freeToWatch;
@@ -1611,6 +1989,12 @@ final class KodiHomeView extends FrameLayout {
 
     private void rememberRows() {
         if (activeRow != null && activeRow.getParent() != rows) activeRow = null;
+        if (activeRow != null && homeCatalogOrganizerPage() && !canBrowse(activeRow)) {
+            int position = rows.indexOfChild(activeRow);
+            CatalogRow next = findCatalog(position + 1, 1);
+            if (next == null) next = findCatalog(position - 1, -1);
+            if (next != null) activateAfterRefresh(next);
+        }
         page.rows.clear();
         for (int i = 0; i < rows.getChildCount(); i++) page.rows.add(rows.getChildAt(i));
         showNextCatalog();
@@ -1619,6 +2003,11 @@ final class KodiHomeView extends FrameLayout {
     private int compareSlots(String left, String right) {
         int index = Integer.compare(priority(left), priority(right));
         if (index != 0) return index;
+        if (resultOpener == null && history.isEmpty() && HomeCatalogOrganizer.editable(left)
+                && HomeCatalogOrganizer.editable(right)) {
+            index = catalogOrganization.compare(left, right);
+            if (index != 0) return index;
+        }
         if (left.startsWith("plex:")) {
             return Integer.compare(plexOrder.getOrDefault(left, Integer.MAX_VALUE),
                     plexOrder.getOrDefault(right, Integer.MAX_VALUE));
@@ -1631,7 +2020,7 @@ final class KodiHomeView extends FrameLayout {
     }
 
     private static int priority(String slot) {
-        if (slot.equals("continue")) return 0;
+        if (HomeRowOrder.continuing(slot)) return 0;
         if (slot.startsWith("plex:")) return 1;
         if (slot.startsWith("studio:")) return 2;
         return 4;
@@ -1641,7 +2030,8 @@ final class KodiHomeView extends FrameLayout {
         CatalogRow box = new CatalogRow(key, model, picks);
         TextView heading = text(29, Ui.semibold, TvUi.INK, 1);
         heading.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-        heading.setText(model.name);
+        heading.setText(box.displayName());
+        box.heading = heading;
         box.addView(heading, new LinearLayout.LayoutParams(MATCH, scale(58)));
         View divider = new View(activity);
         divider.setBackgroundColor(0x514C6C86);
@@ -1654,10 +2044,11 @@ final class KodiHomeView extends FrameLayout {
         line.setGravity(Gravity.CENTER_VERTICAL);
         for (StudioHome.Card card : model.cards) {
             Recs.Pick pick = picks.get(card.key());
-            boolean streamingFolder = card.type.equals("folder") && model.name.equals("Streaming");
-            boolean fit = !(posters && card.title()) && portraitFallback(card);
+            boolean wideProvider = card.type.equals("service")
+                    || card.type.equals("folder") && model.name.equals("Streaming");
+            boolean fit = !usesPosterLayout(card) && portraitFallback(card);
             TvUi.CatalogTile previous = previousRow == null ? null : previousRow.findViewWithTag(card.key());
-            boolean logo = card.type.equals("service") || card.type.equals("provider");
+            boolean logo = card.type.equals("provider");
             TvUi.CatalogTile tile = TvUi.catalogTile(activity, k, card.name, logo, fit, previous);
             tile.artwork.setMaxWidth(scale(cardWidth(card)));
             tile.artwork.setMaxHeight(scale(cardHeight(card)));
@@ -1686,18 +2077,31 @@ final class KodiHomeView extends FrameLayout {
             if (usingPublicCatalogs() && card.title()) {
                 tile.setOnLongClickListener(v -> {
                     AccountState expected = owner;
+                    UpNext.Item continuing = pick == null ? null : pick.continuing;
+                    String viewer = StudioContinue.viewer(activity, expected);
                     List<String> labels = new ArrayList<>();
+                    List<Runnable> actions = new ArrayList<>();
                     labels.add("Open details");
+                    actions.add(() -> FreeDetailActivity.open(activity, card));
+                    if (continuing != null && continuing.isEpisode()) {
+                        MediaMenu.addContinueEpisodeWatchActions(activity, continuing, 0, labels, actions,
+                                upNext::localWatchChanged);
+                    }
                     labels.add(FreeWatchlist.contains(activity, card) ? "Remove from My list" : "Add to My list");
-                    if (pick != null && pick.continuing != null) labels.add("Hide from Continue Watching on this TV");
+                    actions.add(() -> {
+                        FreeWatchlist.toggle(activity, card);
+                        if (isMyList()) refreshMyList();
+                    });
+                    if (continuing != null) {
+                        labels.add("Hide from Continue Watching on this TV");
+                        actions.add(() -> {
+                            if (UpNext.setHidden(activity, expected, continuing, 0, true)) showContinueWatching();
+                        });
+                    }
                     TvUi.popover(activity, v, MediaMenu.anchor(v), card.name, labels.toArray(new String[0]), which -> {
                         if (activity.isFinishing() || activity.isDestroyed() || !catalogOwnerCurrent(expected)) return;
-                        if (which == 0) FreeDetailActivity.open(activity, card);
-                        else if (which == 1) {
-                            FreeWatchlist.toggle(activity, card);
-                            if (isMyList()) refreshMyList();
-                        } else if (pick != null && pick.continuing != null
-                                && UpNext.setHidden(activity, expected, pick.continuing, 0, true)) showContinueWatching();
+                        if (continuing != null && !viewer.equals(StudioContinue.viewer(activity, expected))) return;
+                        actions.get(which).run();
                     }, false, true);
                     return true;
                 });
@@ -1714,15 +2118,28 @@ final class KodiHomeView extends FrameLayout {
                     Tmdb.Title title = new Tmdb.Title(pick.kind, pick.id, pick.title,
                             pick.poster, pick.backdrop, "", pick.rating);
                     MediaMenu.show(activity, v, MediaMenu.anchor(v), title, pick.continuing, false, true, () -> {
-                        if (pick.continuing != null) showContinueWatching();
+                        if (pick.continuing != null) upNext.localWatchChanged();
                         else showRecommendations();
                     }, card == heroCard && pick == heroPick ? snapshotHero() : null);
+                    return true;
+                });
+            } else if (card.title() && !card.folder()) {
+                tile.setOnLongClickListener(v -> {
+                    AccountState expected = owner;
+                    boolean focused = v.hasFocus();
+                    resolveCatalogTitle(expected, card, title -> {
+                        if (!v.isShown() || !v.hasWindowFocus() || focused && !v.hasFocus()) return;
+                        MediaMenu.show(activity, v, MediaMenu.anchor(v), title, null, false, true, () -> {
+                            if (isMyList()) refreshMyList();
+                        }, card == heroCard ? snapshotHero() : null);
+                    });
                     return true;
                 });
             }
             if (resultTileDecoration != null && card.savedTitle != null) {
                 resultTileDecoration.accept(tile, card.savedTitle);
             }
+            if (episodeDecoration != null && card.type.equals("episode")) episodeDecoration.accept(tile, card);
             tile.setForeground(null);
             tile.setOnFocusChangeListener((view, focused) -> {
                 GradientDrawable rim = focused ? TvUi.round(0x00000000, 14 * k) : null;
@@ -1736,15 +2153,15 @@ final class KodiHomeView extends FrameLayout {
                 Runnable more = resultPages.get(box.key);
                 if (more != null && box.position().index >= box.titles.size() - 5) post(more);
             });
-            if (streamingFolder) {
+            if (wideProvider) {
                 streamingTiles.put(tile, card);
-            } else if (card.title() || card.type.equals("trailer") || card.savedTitle != null) {
+            } else if (card.title() || card.type.equals("trailer") || card.type.equals("season") || card.savedTitle != null) {
                 titleTiles.put(tile, card);
             }
         }
         box.scroll.setClipChildren(true);
         box.scroll.addView(line);
-        box.addView(box.scroll, new LinearLayout.LayoutParams(MATCH, scale(posters ? POSTER_HEIGHT : CARD_HEIGHT)));
+        box.addView(box.scroll, new LinearLayout.LayoutParams(MATCH, scale(catalogRowHeight(box.titles))));
         return box;
     }
 
@@ -1758,23 +2175,34 @@ final class KodiHomeView extends FrameLayout {
     }
 
     private int cardWidth(StudioHome.Card card) {
-        if (card.type.equals("person") || card.type.equals("season")) return posters ? POSTER_WIDTH : 142;
-        if (card.type.equals("service")) return CARD_HEIGHT;
-        if (card.type.equals("genre")) return 258;
-        return posters && card.title() ? POSTER_WIDTH : CARD_WIDTH;
+        if (card.type.equals("person")) return posters ? POSTER_WIDTH : 142;
+        return usesPosterLayout(card) ? POSTER_WIDTH : CARD_WIDTH;
     }
 
     private int cardHeight(StudioHome.Card card) {
-        if (card.type.equals("genre")) return 120;
-        return posters && (card.title() || card.type.equals("person") || card.type.equals("season"))
+        return (usesPosterLayout(card) || (posters && card.type.equals("person")))
                 ? POSTER_HEIGHT : CARD_HEIGHT;
     }
 
+    private boolean usesPosterLayout(StudioHome.Card card) {
+        return card.type.equals("season") || posters && card.title();
+    }
+
+    private int catalogRowHeight(List<StudioHome.Card> cards) {
+        if (posters) return POSTER_HEIGHT;
+        for (StudioHome.Card card : cards) {
+            if (usesPosterLayout(card)) return POSTER_HEIGHT;
+        }
+        return CARD_HEIGHT;
+    }
+
     private static boolean portraitFallback(StudioHome.Card card) {
-        return card.portraitArtwork || !card.landscape && card.background.isEmpty() && card.title();
+        return card.portraitArtwork || !card.landscape && card.background.isEmpty()
+                && (card.title() || card.type.equals("season"));
     }
 
     private String posterArtwork(StudioHome.Card card) {
+        if (card.type.equals("season")) return card.image;
         if (!card.title() && !card.type.equals("trailer")) return "";
         String art = StudioHome.art(card.metadata, "poster");
         if (art.isEmpty() && (portraitFallback(card) || !card.landscape || card.metadata == null)) art = card.image;
@@ -1783,7 +2211,7 @@ final class KodiHomeView extends FrameLayout {
 
     private void applyCatalogArtwork(TvUi.CatalogTile tile, StudioHome.Card card, boolean prefetch) {
         if (card.type.equals("genre") || card.type.equals("stream")) return;
-        boolean portrait = posters && card.title();
+        boolean portrait = usesPosterLayout(card);
         boolean logo = card.type.equals("service") || card.type.equals("provider");
         String poster = posterArtwork(card);
         String wide = catalogArtwork.get(card.key());
@@ -2075,7 +2503,11 @@ final class KodiHomeView extends FrameLayout {
     }
 
     private String streamingArtworkSource(StudioHome.Card card) {
-        return plexWideArtwork.getOrDefault(streamingProvider(card), card.image.isEmpty() ? card.logo : card.image);
+        String wide = plexWideArtwork.get(streamingProvider(card));
+        if (wide != null) return wide;
+        if (!card.image.isEmpty()) return card.image;
+        if (card.type.equals("service") && !card.background.isEmpty()) return card.background;
+        return card.logo;
     }
 
     private static String streamingArtworkKey(StudioHome.Card card, String source) {
@@ -2180,6 +2612,7 @@ final class KodiHomeView extends FrameLayout {
     }
 
     private void open(StudioHome.Card card, Recs.Pick pick) {
+        endHomeOpening();
         cancelTrailer();
         if (resultCardOpener != null && pick == null) {
             resultCardOpener.accept(card);
@@ -2187,6 +2620,10 @@ final class KodiHomeView extends FrameLayout {
         }
         if (pick != null) {
             if (pick.continuing != null) {
+                if (!pick.continuing.playable()) {
+                    FreeDetailActivity.open(activity, card);
+                    return;
+                }
                 StreamsActivity.Hero hero = card == heroCard && pick == heroPick ? snapshotHero() : null;
                 StreamsActivity.resume(activity, pick.continuing, pick.title, hero);
             } else DetailActivity.open(activity, pick.kind, pick.id);
@@ -2224,54 +2661,97 @@ final class KodiHomeView extends FrameLayout {
         } else if (card.type.equals("trailer")) {
             playPlexTrailer(expected, card);
         } else {
-            int gen = generation;
-            io.execute(() -> {
-                try {
-                    String imdb = card.id;
-                    if (!imdb.startsWith("tt")) {
-                        JSONObject hero = StudioHome.plexDetail(expected, card);
-                        imdb = hero == null ? "" : hero.optString("imdbId");
-                    }
-                    String kind = card.type.equals("series") ? "tv" : "movie";
-                    if (!imdb.matches("tt[0-9]{5,12}")) throw new IllegalStateException();
-                    JSONObject match = StudioHome.tmdbMatch(imdb, kind);
-                    int id = match == null ? 0 : match.optInt("id");
-                    if (id <= 0) throw new IllegalStateException();
-                    main(gen, expected, () -> {
-                        StudioHome.Hero metadata = heroDetails.get(heroCacheKey(card));
-                        DetailActivity.open(activity, kind, id, metadata == null ? "" : metadata.rating);
-                    });
-                } catch (Exception failure) { main(gen, expected, this::unavailable); }
+            resolveCatalogTitle(expected, card, title -> {
+                StudioHome.Hero metadata = heroDetails.get(heroCacheKey(card));
+                DetailActivity.open(activity, title.kind, title.id, metadata == null ? "" : metadata.rating);
             });
         }
+    }
+
+    private void resolveCatalogTitle(AccountState expected, StudioHome.Card card,
+                                     java.util.function.Consumer<Tmdb.Title> resolved) {
+        if (!StudioHome.current(expected)) return;
+        int gen = generation;
+        io.execute(() -> {
+            try {
+                String imdb = card.id;
+                if (!imdb.startsWith("tt")) {
+                    JSONObject hero = StudioHome.plexDetail(expected, card);
+                    imdb = hero == null ? "" : hero.optString("imdbId");
+                }
+                String kind = card.type.equals("series") ? "tv" : "movie";
+                if (!imdb.matches("tt[0-9]{5,12}")) throw new IllegalStateException();
+                JSONObject match = StudioHome.tmdbMatch(imdb, kind);
+                int id = match == null ? 0 : match.optInt("id");
+                if (id <= 0) throw new IllegalStateException();
+                Tmdb.Title title = new Tmdb.Title(kind, id, card.name, card.image, card.background, "", 0);
+                main(gen, expected, () -> resolved.accept(title));
+            } catch (Exception failure) {
+                main(gen, expected, this::unavailable);
+            }
+        });
     }
 
     private void cancelTrailer() {
         trailerRequests.cancel();
         if (trailerWork != null) { trailerWork.cancel(true); trailerWork = null; }
+        dismissTrailerLoading();
+    }
+
+    private void dismissTrailerLoading() {
+        if (trailerLoading == null) return;
+        trailerLoading.dismiss();
+        trailerLoading = null;
     }
 
     private void playPlexTrailer(AccountState expected, StudioHome.Card card) {
+        cancelTrailer();
         TrailerPlaybackPolicy.Ticket ticket = trailerRequests.begin(page, expected);
         if (ticket == null || trailerIo.isShutdown()) return;
         String browse = page.browse;
-        Toast.makeText(activity, "Loading trailer…", Toast.LENGTH_SHORT).show();
+        boolean openInYouTube = TrailerPlaybackPolicy.usesYouTubeApp();
+        if (openInYouTube) Toast.makeText(activity, "Loading trailer…", Toast.LENGTH_SHORT).show();
+        else trailerLoading = new TrailerLoading(activity, this::cancelTrailer);
         trailerWork = trailerIo.submit(() -> {
             if (!trailerRequests.pending(ticket)) return;
-            String resolved = "", failureCode = "";
+            String youtube = null, failureCode = "";
+            TrailerResolver.Result resolved = null;
+            java.util.concurrent.Callable<TrailerResolver.Result> alternate = null;
             try {
-                resolved = StudioHome.trailer(expected, card, browse);
-                if (resolved.isEmpty()) failureCode = "trailer_unavailable";
+                if (openInYouTube) {
+                    youtube = plexYouTubeTrailer(StudioHome.plexDetail(expected, card), "");
+                } else {
+                    String source;
+                    try {
+                        source = StudioHome.trailer(expected, card, browse);
+                    } catch (AccountHttp.Failure failure) {
+                        if (!TrailerPlaybackPolicy.tryAlternate(failure.code)) throw failure;
+                        source = "";
+                    }
+                    if (Thread.currentThread().isInterrupted() || !trailerRequests.pending(ticket)) return;
+                    if (source.isEmpty()) {
+                        resolved = plexTrailerAlternate(expected, card);
+                    } else {
+                        resolved = new TrailerResolver.Result(source, "", "");
+                        alternate = () -> plexTrailerAlternate(expected, card);
+                    }
+                }
+            } catch (InterruptedException stopped) {
+                Thread.currentThread().interrupt();
+                return;
             } catch (Exception failure) {
                 failureCode = failure instanceof AccountHttp.Failure
-                        ? ((AccountHttp.Failure) failure).code : "service_unavailable";
+                        ? ((AccountHttp.Failure) failure).code : "trailer_unavailable";
             }
-            final String url = resolved, error = failureCode;
+            final String key = youtube, error = failureCode;
+            final TrailerResolver.Result result = resolved;
+            final java.util.concurrent.Callable<TrailerResolver.Result> fallback = alternate;
             activity.runOnUiThread(() -> {
                 boolean deliver = trailerRequests.current(ticket, page, NoiroAccount.current(), resumed)
                         && !activity.isFinishing() && !activity.isDestroyed();
                 if (!trailerRequests.finish(ticket)) return;
                 trailerWork = null;
+                dismissTrailerLoading();
                 if (!deliver) return;
                 if (!error.isEmpty()) {
                     Toast.makeText(activity, TrailerPlaybackPolicy.failureMessage(error), Toast.LENGTH_LONG).show();
@@ -2281,9 +2761,51 @@ final class KodiHomeView extends FrameLayout {
                     Toast.makeText(activity, TrailerPlaybackPolicy.failureMessage("supporter_required"), Toast.LENGTH_LONG).show();
                     return;
                 }
-                NoiroPlayerActivity.openTrailer(activity, new TrailerResolver.Result(url, "", ""), card.id, card.name);
+                if (openInYouTube) {
+                    YouTubeTrailer.open(activity, key);
+                } else {
+                    NoiroPlayerActivity.openTrailer(activity, result, card.id, card.name, fallback);
+                }
             });
         });
+    }
+
+    private static TrailerResolver.Result plexTrailerAlternate(AccountState owner, StudioHome.Card card) throws Exception {
+        if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
+        JSONObject parent;
+        try {
+            parent = StudioHome.plexDetail(owner, card);
+        } catch (AccountHttp.Failure failure) {
+            if (!TrailerPlaybackPolicy.tryAlternate(failure.code)) throw failure;
+            parent = null;
+        }
+        String imdb = plexTrailerImdb(parent, StudioHome.imdbIdentity(card));
+        if (imdb.isEmpty()) imdb = TrailerResolver.publisherImdbForPlex(card.detail, card.id);
+        try {
+            return TrailerResolver.resolve(null, imdb);
+        } catch (java.io.IOException unavailable) {
+            return TrailerResolver.resolve(plexYouTubeTrailer(parent, imdb), null);
+        }
+    }
+
+    private static String plexTrailerImdb(JSONObject parent, String fallback) {
+        String imdb = parent == null ? "" : parent.optString("imdbId");
+        return imdb.matches("tt[0-9]{5,12}") ? imdb : fallback;
+    }
+
+    private static String plexYouTubeTrailer(JSONObject parent, String fallbackImdb) throws Exception {
+        String imdb = plexTrailerImdb(parent, fallbackImdb);
+        if (imdb.isEmpty()) return null;
+        String type = parent == null ? "" : parent.optString("mediaType");
+        String[] kinds = "series".equals(type) ? new String[]{"tv"}
+                : "movie".equals(type) ? new String[]{"movie"} : new String[]{"movie", "tv"};
+        for (String kind : kinds) {
+            if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
+            JSONObject match = StudioHome.tmdbMatch(imdb, kind);
+            int id = match == null ? 0 : match.optInt("id");
+            if (id > 0) return TrailerResolver.youtubeKey(Tmdb.get("/" + kind + "/" + id + "?append_to_response=videos"));
+        }
+        return null;
     }
 
     private void renderPage(List<StudioHome.Row> catalog) {
@@ -2343,9 +2865,12 @@ final class KodiHomeView extends FrameLayout {
 
     private void loadHero(StudioHome.Card card) {
         String key = heroCacheKey(card);
+        StudioHome.Hero cached = heroDetails.get(key);
+        boolean needsSynopsis = heroCard == card && heroPick != null && heroPick.continuing != null
+                && cached != null && cached.description.isEmpty();
         if ((card.savedTitle != null && !card.title())
                 || (card.savedTitle == null && card.detail.isEmpty() && !card.id.matches("tt[0-9]{5,12}"))
-                || heroDetails.get(key) != null) return;
+                || (cached != null && !needsSynopsis)) return;
         int gen = generation;
         AccountState expected = owner;
         artworkIo.execute(() -> {
@@ -2353,15 +2878,18 @@ final class KodiHomeView extends FrameLayout {
             try {
                 StudioHome.Hero meta = usingPublicCatalogs() && card.title()
                         ? new StudioHome.Hero(FreeCatalog.metadata(card.type, card.id)) : StudioHome.hero(expected, card);
-                if (meta == null) return;
-                main(gen, expected, () -> {
-                    heroDetails.put(key, meta);
-                    if (heroCard == card) showHero(card, card.background);
-                });
+                if (meta != null) main(gen, expected, () -> applyLoadedHero(key, meta));
             } catch (Exception ignored) {
                 // Keep the catalog's available artwork and text.
             }
         });
+    }
+
+    private void applyLoadedHero(String key, StudioHome.Hero meta) {
+        if (meta.fields.length() == 0) return;
+        heroDetails.put(key, meta);
+        StudioHome.Card current = heroCard;
+        if (current != null && key.equals(heroCacheKey(current))) showHero(current, catalogArtwork.get(current.key()));
     }
 
     private static String heroCacheKey(StudioHome.Card card) {
@@ -2401,37 +2929,45 @@ final class KodiHomeView extends FrameLayout {
         return hero;
     }
 
-    private void showHero(StudioHome.Card card, String image) {
-        heroCard = card;
-        heroAction.setVisibility(card == null ? GONE : VISIBLE);
-        UpNext.Item progress = heroPick == null ? null : heroPick.continuing;
-        heroInfo.setVisibility(pinnedOptions != null || progress != null && heroPick.id > 0 ? VISIBLE : GONE);
+    private void updateHeroActions(StudioHome.Card card, UpNext.Item progress) {
+        boolean showControls = pinnedHero != null || resultOpener != null || page.media || !history.isEmpty();
+        boolean showAction = showControls && card != null;
+        boolean showInfo = showControls && (pinnedOptions != null || progress != null && heroPick.id > 0);
+        heroActions.setVisibility(showAction || showInfo ? VISIBLE : GONE);
+        heroAction.setVisibility(showAction ? VISIBLE : GONE);
+        heroInfo.setVisibility(showInfo ? VISIBLE : GONE);
         heroInfoGlyph.setText(pinnedOptions == null ? "ⓘ" : "⋯");
         heroInfo.setContentDescription(pinnedOptions == null ? Ui.tr("Detalhes", "Details") : Ui.tr("Opções", "Options"));
+        if (showAction) {
+            String icon = resultPrimaryIcon != null ? resultPrimaryIcon
+                    : card == pinnedHero && card.type.equals("person") ? "person" : "play";
+            ((TvUi.Icon) heroAction.getChildAt(0)).symbol(icon);
+            heroActionLabel.setText(resultPrimaryLabel != null ? resultPrimaryLabel
+                    : progress != null && progress.playable() ? Ui.tr("Continuar", "Continue")
+                    : card.type.equals("trailer") ? Ui.tr("Assistir", "Watch")
+                    : card.folder() ? Ui.tr("Abrir", "Open")
+                    : Ui.tr("Detalhes", "Details"));
+        }
+    }
+
+    private void showHero(StudioHome.Card card, String image) {
+        heroCard = card;
+        UpNext.Item progress = heroPick == null ? null : heroPick.continuing;
+        updateHeroActions(card, progress);
         boolean showProgress = progress != null && !progress.next && progress.durationMs > 0 && progress.positionMs > 0;
         progressLine.setVisibility(showProgress ? VISIBLE : GONE);
         if (showProgress) {
             heroProgress.setProgress((int) Math.min(1000, 1000.0 * progress.positionMs / progress.durationMs));
             progressLabel.setText(progress.detail());
         }
-        if (card != null) {
-            String icon = resultPrimaryIcon != null ? resultPrimaryIcon
-                    : card == pinnedHero && card.type.equals("person") ? "person" : "play";
-            ((TvUi.Icon) heroAction.getChildAt(0)).symbol(icon);
-            heroActionLabel.setText(resultPrimaryLabel != null ? resultPrimaryLabel
-                    : progress != null ? Ui.tr("Continuar", "Continue")
-                    : card.type.equals("trailer") ? Ui.tr("Assistir", "Watch")
-                    : card.folder() ? Ui.tr("Abrir", "Open")
-                    : Ui.tr("Detalhes", "Details"));
-        }
         StudioHome.Hero meta = card == null ? null : heroDetails.get(heroCacheKey(card));
-        if (meta == null && card != null && card.metadata != null) meta = new StudioHome.Hero(card.metadata);
+        if (card != null && card.metadata != null) {
+            if (meta == null) meta = new StudioHome.Hero(card.metadata);
+            else if (progress != null) meta = new StudioHome.Hero(meta.discover, new JSONObject[]{card.metadata, meta.fields});
+        }
         JSONObject discover = card == null ? null : discoverArtwork.get(card.key());
         JSONObject resolved = card == null ? null : resolvedDiscover.get(StudioHome.discoverKey(card));
-        String episode = progress != null ? UpNextPolicy.episode(progress.videoId) : "";
-        String context = resultOpener != null || isMyList() || page.title.isEmpty() || page.title.equals(heroCatalog)
-                ? heroCatalog : page.title + "  ·  " + heroCatalog;
-        heroSource.setText(!showProgress && !episode.isEmpty() ? context + " · " + episode : context);
+        updateHeroSource();
         String emptyTitle = page.media ? Ui.tr("Mídia", "Media")
                 : page.title.isEmpty() ? Ui.tr("Início", "Home") : page.title;
         title.setText(card == null ? emptyTitle : card.name);
@@ -2485,6 +3021,15 @@ final class KodiHomeView extends FrameLayout {
                 backdrop.setImageBitmap(provider);
             }
         }
+    }
+
+    private void updateHeroSource() {
+        UpNext.Item progress = heroPick == null ? null : heroPick.continuing;
+        String episode = progress == null ? "" : UpNextPolicy.episode(progress.videoId);
+        String catalog = activeRow != null && activeRow.name.equals(heroCatalog) ? activeRow.displayName() : heroCatalog;
+        String context = resultOpener != null || isMyList() || page.title.isEmpty() || page.title.equals(heroCatalog)
+                ? catalog : page.title + "  ·  " + catalog;
+        heroSource.setText(progressLine.getVisibility() != VISIBLE && !episode.isEmpty() ? context + " · " + episode : context);
     }
 
     private void refreshVersionBadge(StudioHome.Card card, StudioHome.Hero meta) {

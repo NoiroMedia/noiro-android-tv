@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stream_filter_title">Quellenfilter</string>
+    <string name="stream_filter_resolution">Mindestauflösung</string>
+    <string name="stream_filter_any">Beliebige Auflösung</string>
+    <string name="stream_filter_720">720p oder höher</string>
+    <string name="stream_filter_1080">1080p oder höher</string>
+    <string name="stream_filter_4k">4K oder höher</string>
+    <string name="stream_filter_include">Suchbegriffe einschließen</string>
+    <string name="stream_filter_exclude">Suchbegriffe ausschließen</string>
+    <string name="stream_filter_include_help">Zeigt Quellen an, deren Bezeichnung mindestens einen dieser Begriffe enthält. Begriffe durch Kommas trennen.</string>
+    <string name="stream_filter_exclude_help">Blendet Quellen aus, deren Bezeichnung mindestens einen dieser Begriffe enthält. Begriffe durch Kommas trennen.</string>
+    <string name="stream_filter_enabled">Ein</string>
+    <string name="stream_filter_disabled">Aus</string>
+    <string name="stream_filter_clear">Filter zurücksetzen</string>
+    <string name="stream_filter_save">Anwenden</string>
+    <string name="stream_filter_loading">Quellen werden gefiltert…</string>
+    <string name="stream_filter_no_results">Keine Quellen entsprechen diesen Filtern. Setze die Filter zurück, um alle Quellen anzuzeigen.</string>
+    <string name="stream_filter_presets">Gespeicherte Filter</string>
+    <string name="stream_filter_preset_new">Aktuelle Filter speichern</string>
+    <string name="stream_filter_preset_name">Name des Filterprofils</string>
+    <string name="stream_filter_preset_update">Durch aktuelle Filter ersetzen</string>
+    <string name="stream_filter_preset_delete">Filterprofil löschen</string>
+    <string name="stream_filter_preset_confirm_delete">Dieses Filterprofil löschen?</string>
+    <string name="stream_filter_preset_invalid_name">Gib einen Namen für das Filterprofil ein.</string>
+    <string name="stream_filter_preset_duplicate">Dieser Name wird bereits verwendet.</string>
+    <string name="stream_filter_preset_limit">Du kannst bis zu 8 Filterprofile speichern.</string>
+    <string name="stream_filter_preset_saved">Filterprofil gespeichert.</string>
+</resources>

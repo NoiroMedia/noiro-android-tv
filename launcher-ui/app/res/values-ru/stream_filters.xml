@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stream_filter_title">Фильтры источников</string>
+    <string name="stream_filter_resolution">Минимальное разрешение</string>
+    <string name="stream_filter_any">Любое разрешение</string>
+    <string name="stream_filter_720">720p и выше</string>
+    <string name="stream_filter_1080">1080p и выше</string>
+    <string name="stream_filter_4k">4K и выше</string>
+    <string name="stream_filter_include">Включить ключевые слова</string>
+    <string name="stream_filter_exclude">Исключить ключевые слова</string>
+    <string name="stream_filter_include_help">Показывает источник, если в его названии есть хотя бы одно из указанных слов. Разделяйте слова запятыми.</string>
+    <string name="stream_filter_exclude_help">Скрывает источник, если в его названии есть хотя бы одно из исключённых слов. Разделяйте слова запятыми.</string>
+    <string name="stream_filter_enabled">Вкл.</string>
+    <string name="stream_filter_disabled">Выкл.</string>
+    <string name="stream_filter_clear">Сбросить фильтры</string>
+    <string name="stream_filter_save">Применить</string>
+    <string name="stream_filter_loading">Фильтрация источников…</string>
+    <string name="stream_filter_no_results">Нет источников, подходящих под эти фильтры. Сбросьте фильтры, чтобы показать все источники.</string>
+    <string name="stream_filter_presets">Сохранённые наборы</string>
+    <string name="stream_filter_preset_new">Сохранить текущие фильтры</string>
+    <string name="stream_filter_preset_name">Название набора</string>
+    <string name="stream_filter_preset_update">Заменить текущими фильтрами</string>
+    <string name="stream_filter_preset_delete">Удалить набор</string>
+    <string name="stream_filter_preset_confirm_delete">Удалить этот сохранённый набор?</string>
+    <string name="stream_filter_preset_invalid_name">Введите название набора.</string>
+    <string name="stream_filter_preset_duplicate">Набор с таким названием уже существует.</string>
+    <string name="stream_filter_preset_limit">Можно сохранить до 8 наборов.</string>
+    <string name="stream_filter_preset_saved">Набор сохранён.</string>
+</resources>

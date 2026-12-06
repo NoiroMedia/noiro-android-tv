@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_catalog_organize">Gestionar catálogos de Inicio</string>
+    <string name="home_catalog_hidden_item">Oculto · %1$s</string>
+    <string name="home_catalog_reset">Restaurar valores predeterminados</string>
+    <string name="home_catalog_empty">Aún no se han cargado catálogos en Inicio.</string>
+    <string name="home_catalog_move_up">Mover hacia arriba</string>
+    <string name="home_catalog_move_down">Mover hacia abajo</string>
+    <string name="home_catalog_hide">Ocultar en Inicio</string>
+    <string name="home_catalog_show">Mostrar en Inicio</string>
+    <string name="home_catalog_rename">Cambiar el nombre en este televisor</string>
+    <string name="home_catalog_clear_name">Usar el título original</string>
+    <string name="home_catalog_save">Guardar</string>
+    <string name="home_catalog_invalid_name">Escribe un título de hasta 64 caracteres.</string>
+    <string name="home_catalog_save_failed">No se pudo guardar la disposición de los catálogos en este televisor.</string>
+</resources>

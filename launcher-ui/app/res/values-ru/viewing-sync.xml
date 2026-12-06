@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="viewing_sync_title">Синхронизация просмотра</string>
+    <string name="viewing_sync_stremio_disconnected">Вход в Stremio не выполнен</string>
+    <string name="viewing_sync_stremio_connected">Stremio подключён</string>
+    <string name="viewing_sync_connect_status">Подключите Stremio, чтобы сохранить прогресс</string>
+    <string name="viewing_sync_connect_info">Подключите аккаунт по QR-коду Stremio, чтобы пользоваться разделом «Продолжить просмотр» на этом телевизоре.</string>
+    <string name="viewing_sync_local_status">Прогресс на этом телевизоре</string>
+    <string name="viewing_sync_local_info">Прогресс хранится на этом телевизоре для данного аккаунта Stremio. Для синхронизации между устройствами привяжите тот же аккаунт Stremio к Noiro Supporter.</string>
+    <string name="viewing_sync_cloud_status">Основной профиль · Облако Noiro подключено</string>
+    <string name="viewing_sync_cloud_info">Кнопка «Синхронизировать» отправляет часть ожидающих обновлений и обновляет раздел «Продолжить просмотр» для основного профиля. Прогресс, сохранённый в локальном режиме, остаётся на этом телевизоре.</string>
+    <string name="viewing_sync_now">Синхронизировать</string>
+    <string name="viewing_sync_working">Синхронизация…</string>
+    <string name="viewing_sync_success">Основной профиль обновлён.</string>
+    <string name="viewing_sync_partial">Основной профиль обновлён. Подробности ниже.</string>
+    <string name="viewing_sync_unavailable">Не удалось синхронизироваться с облаком Noiro. Сохранённый прогресс по-прежнему доступен на этом телевизоре.</string>
+    <string name="viewing_sync_stremio_connect">Подключить Stremio по QR-коду</string>
+    <string name="viewing_sync_stremio_manage">Управление аккаунтом Stremio</string>
+    <string name="viewing_sync_manage_cloud">Управление облаком Noiro</string>
+    <string name="viewing_sync_check">Проверить синхронизацию</string>
+    <string name="viewing_sync_checking">Проверка…</string>
+    <string name="viewing_sync_checked">Основной профиль проверен. Данные о просмотре не отправлялись.</string>
+    <string name="viewing_sync_check_unavailable">Не удалось проверить облако Noiro.</string>
+    <string name="viewing_sync_source_available">Доступно</string>
+    <string name="viewing_sync_source_not_connected">Не подключено</string>
+    <string name="viewing_sync_source_disabled">Отключено</string>
+    <string name="viewing_sync_source_reconnect">Подключите повторно</string>
+    <string name="viewing_sync_source_unavailable">Недоступно</string>
+    <string name="viewing_sync_source_unknown">Статус неизвестен</string>
+    <string name="viewing_sync_pending_count">Обновления в очереди на этом ТВ: %1$d</string>
+    <string name="viewing_sync_upload_unconfirmed">Отправку подтвердить не удалось.</string>
+</resources>

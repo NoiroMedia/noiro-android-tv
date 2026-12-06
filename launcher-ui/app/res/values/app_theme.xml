@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="noiro_app_theme_title">App theme</string>
+    <string name="noiro_app_theme_classic">Classic</string>
+    <string name="noiro_app_theme_ocean">Ocean</string>
+    <string name="noiro_app_theme_amber">Amber</string>
+</resources>

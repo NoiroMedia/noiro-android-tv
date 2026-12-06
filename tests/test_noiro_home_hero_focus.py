@@ -24,6 +24,270 @@ def source_method(source, signature):
 
 
 class HomeHeroFocusTests(unittest.TestCase):
+    def test_late_hero_metadata_repaints_same_title_after_card_refresh(self):
+        source = (ROOT / 'launcher-ui/app/src/tv/noiro/launcher/KodiHomeView.java').read_text()
+        methods = '\n'.join(source_method(source, signature) for signature in [
+            'private void applyLoadedHero(', 'private static String heroCacheKey(',
+        ])
+        java_home = os.environ.get('JAVA_HOME')
+        javac = str(Path(java_home) / 'bin/javac') if java_home else shutil.which('javac')
+        java = str(Path(java_home) / 'bin/java') if java_home else shutil.which('java')
+        with tempfile.TemporaryDirectory() as tmp:
+            harness = Path(tmp) / 'ContinueHeroRefresh.java'
+            harness.write_text(r'''import java.util.*;
+public class ContinueHeroRefresh {
+ static final class StudioHome {
+  static final class Card {
+   final String id,detail;
+   Card(String id,String detail){this.id=id;this.detail=detail;}
+   String key(){return "series:"+id;}
+  }
+  static final class Hero {final String fields;Hero(String details){fields=details;}}
+ }
+ StudioHome.Card heroCard,drawn;
+ final Map<String,StudioHome.Hero> heroDetails=new HashMap<>();
+ final Map<String,String> catalogArtwork=new HashMap<>();
+ String drawnImage;
+ void showHero(StudioHome.Card current,String image){drawn=current;drawnImage=image;}
+ static void check(boolean value){if(!value)throw new AssertionError();}
+''' + methods + r'''
+ public static void main(String[] args){
+  ContinueHeroRefresh view=new ContinueHeroRefresh();
+  StudioHome.Card original=new StudioHome.Card("tt2531336","");
+  StudioHome.Card updated=new StudioHome.Card(original.id,"");
+  view.heroCard=updated;view.catalogArtwork.put(updated.key(),"updated-artwork");
+  String title=heroCacheKey(original);
+  view.applyLoadedHero(title,new StudioHome.Hero(""));
+  check(view.drawn==null&&!view.heroDetails.containsKey(title));
+  StudioHome.Hero rich=new StudioHome.Hero("Series synopsis");
+  view.applyLoadedHero(title,rich);
+  check(view.drawn==updated&&view.drawnImage.equals("updated-artwork")&&view.heroDetails.get(title)==rich);
+  view.heroCard=new StudioHome.Card("tt32510363","");view.drawn=null;
+  view.applyLoadedHero(title,rich);
+  check(view.drawn==null);
+ }
+}
+''')
+            subprocess.run([javac, '-d', tmp, str(harness)], check=True)
+            subprocess.run([java, '-cp', tmp, 'ContinueHeroRefresh'], check=True)
+
+    def test_opening_home_waits_for_continue_without_switching_between_catalogs(self):
+        source = (ROOT / 'launcher-ui/app/src/tv/noiro/launcher/KodiHomeView.java').read_text()
+        methods = '\n'.join(source_method(source, signature) for signature in [
+            'private void beginHomeOpening()',
+            'private void endHomeOpening()',
+            'private boolean openingMembershipPending()',
+            'private void queueFirstCatalogFocus()',
+            'private void focusFirstAvailableCatalog()',
+            'private void showContinueWatching()',
+            'private void put(String slot, StudioHome.Row row, Map<String, Recs.Pick> picks)',
+        ])
+        java_home = os.environ.get('JAVA_HOME')
+        javac = str(Path(java_home) / 'bin/javac') if java_home else shutil.which('javac')
+        java = str(Path(java_home) / 'bin/java') if java_home else shutil.which('java')
+        self.assertTrue(javac and java, 'A JDK is required')
+        with tempfile.TemporaryDirectory() as tmp:
+            harness = Path(tmp) / 'OpeningFocusHarness.java'
+            harness.write_text(r'''package tv.noiro.launcher;
+import java.util.*;
+public class OpeningFocusHarness {
+ static final int GONE=8;
+ static final class AccountState {boolean signed=true;boolean signedIn(){return signed;}}
+ static final class AppIdentity {static boolean standalone(Object activity){return true;}}
+ static final class SupporterDiscovery {enum Status {UNCHECKED,CHECKING,SUPPORTER,FREE,UNAVAILABLE}}
+ static final class NoiroAccount {
+  static SupporterDiscovery.Status status=SupporterDiscovery.Status.FREE;
+  static SupporterDiscovery.Status supporterStatus(){return status;}
+  static boolean ready(){return status==SupporterDiscovery.Status.SUPPORTER;}
+ }
+ static final class Ui {static String tr(String pt,String en){return en;}}
+ static final class Recs {
+  static final class ContinueItem {String viewer="main",group="";}
+  static final class Pick {final ContinueItem continuing=new ContinueItem();}
+ }
+ static final class UpNext {
+  boolean loaded,rosterPending;final List<Recs.Pick> picks=new ArrayList<>();
+  List<Recs.Pick> items(){return picks;}boolean loading(){return !loaded||rosterPending;}
+ }
+ static final class StudioHome {static final class Row {final List<String> cards;Row(String... titles){cards=Arrays.asList(titles);}}}
+ static final class CatalogRow {
+  final String slot;boolean focused;CatalogRow(String slot){this.slot=slot;}
+  boolean hasFocus(){return focused;}Object position(){return null;}void restore(Object position){}
+ }
+ static final class Page {boolean media;}
+ static final class Status {void setVisibility(int visibility){}}
+ static final class Rows extends ArrayList<CatalogRow> {
+  int indexOfChild(CatalogRow row){return indexOf(row);}
+  void addView(CatalogRow row,int index){add(index,row);}void removeView(CatalogRow row){remove(row);}
+ }
+ final AccountState owner=new AccountState();final Object activity=new Object();final Object resultOpener=null;
+ final Status continueLoading=new Status();
+ final UpNext upNext=new UpNext();final Page page=new Page();final Rows rows=new Rows();
+ final Deque<String> history=new ArrayDeque<>();final String profile="main";
+ final Map<String,Object> sections=new LinkedHashMap<>();final Map<String,String> sectionKeys=new HashMap<>();
+ final Set<Runnable> nextFrame=new LinkedHashSet<>();
+ final Runnable updateContinueRow=this::showContinueWatching, focusFirstCatalog=this::focusFirstAvailableCatalog;
+ boolean waitingForContinue,resumed=true,menuOpen,hasNavigated;
+ CatalogRow activeRow;
+ final List<String> activations=new ArrayList<>();
+ void removeCallbacks(Runnable callback){nextFrame.remove(callback);}
+ void postOnAnimation(Runnable callback){nextFrame.add(callback);}
+ void frame(){for(Runnable callback:new ArrayList<>(nextFrame)){nextFrame.remove(callback);callback.run();}}
+ CatalogRow findCatalog(int i,int step){return rows.isEmpty()?null:rows.get(i);}
+ void activateAfterRefresh(CatalogRow row){selectRow(row,true);}
+ void selectRow(CatalogRow row,boolean updateHero){activeRow=row;row.focused=true;activations.add(row.slot);}
+ CatalogRow renderRow(String slot,StudioHome.Row row,Map<String,Recs.Pick> picks,CatalogRow old){return new CatalogRow(slot);}
+ void putPicks(String slot,String label,List<Recs.Pick> picks){putRow(slot,picks.isEmpty()?new String[0]:new String[]{"ongoing"});}
+ void putRow(String slot,String... titles){put(slot,new StudioHome.Row(titles),Map.of());}
+ void removeSection(String slot){rows.remove(sections.remove(slot));sectionKeys.remove(slot);}
+ void rememberRows(){}boolean canBrowse(CatalogRow row){return true;}
+ StudioHome.Row keepCardOrder(String slot,CatalogRow old,StudioHome.Row row){return row;}
+ String catalogFingerprint(StudioHome.Row row,Map<String,Recs.Pick> picks){return row.cards.toString();}
+ int compareSlots(String first,String second){return first.compareTo(second);}
+ void progress(boolean available){upNext.loaded=true;if(available)upNext.picks.add(new Recs.Pick());showContinueWatching();}
+ static void expect(OpeningFocusHarness home,String... expected){
+  if(!home.activations.equals(Arrays.asList(expected)))throw new AssertionError(home.activations.toString());
+ }
+''' + methods + r'''
+ public static void main(String[] args){
+  OpeningFocusHarness home=new OpeningFocusHarness();home.beginHomeOpening();
+  home.putRow("late","trending");home.frame();home.putRow("first","popular");home.frame();
+  expect(home);home.progress(true);home.frame();expect(home,"continue");
+  home.putRow("better","new catalog");home.frame();expect(home,"continue");
+
+  OpeningFocusHarness slow=new OpeningFocusHarness();slow.beginHomeOpening();slow.putRow("recommendations","Recommended for You");
+  for (int i=0;i<6;i++) {slow.putRow("catalog"+i,"catalog arriving during Continue loading");slow.frame();expect(slow);}
+  slow.progress(true);slow.frame();expect(slow,"continue");
+
+  OpeningFocusHarness navigated=new OpeningFocusHarness();navigated.beginHomeOpening();
+  navigated.putRow("other","popular");navigated.endHomeOpening();navigated.queueFirstCatalogFocus();navigated.frame();
+  navigated.progress(true);navigated.frame();expect(navigated,"other");
+  navigated.beginHomeOpening();navigated.showContinueWatching();expect(navigated,"other","continue");
+
+  OpeningFocusHarness empty=new OpeningFocusHarness();empty.beginHomeOpening();empty.putRow("available","title");
+  empty.progress(false);empty.frame();expect(empty,"available");
+  empty.progress(true);empty.frame();expect(empty,"available");
+
+  OpeningFocusHarness next=new OpeningFocusHarness();next.beginHomeOpening();next.putRow("available","title");
+  next.upNext.rosterPending=true;next.progress(false);next.frame();expect(next);
+  next.upNext.rosterPending=false;next.progress(true);next.frame();expect(next,"continue");
+
+  NoiroAccount.status=SupporterDiscovery.Status.UNCHECKED;
+  OpeningFocusHarness cloud=new OpeningFocusHarness();cloud.beginHomeOpening();cloud.putRow("recommendations","recommended");
+  cloud.progress(false);cloud.frame();expect(cloud);
+  NoiroAccount.status=SupporterDiscovery.Status.CHECKING;
+  cloud.progress(true);cloud.frame();expect(cloud);
+  NoiroAccount.status=SupporterDiscovery.Status.SUPPORTER;
+  cloud.upNext.loaded=false;cloud.upNext.picks.clear();cloud.showContinueWatching();cloud.frame();expect(cloud);
+  cloud.progress(true);cloud.frame();expect(cloud,"continue");
+
+  NoiroAccount.status=SupporterDiscovery.Status.CHECKING;
+  OpeningFocusHarness offline=new OpeningFocusHarness();offline.beginHomeOpening();offline.putRow("free:popular","popular");
+  offline.progress(false);offline.frame();expect(offline);
+  NoiroAccount.status=SupporterDiscovery.Status.UNAVAILABLE;
+  offline.showContinueWatching();offline.frame();expect(offline,"free:popular");
+
+  OpeningFocusHarness guest=new OpeningFocusHarness();guest.owner.signed=false;guest.beginHomeOpening();
+  guest.putRow("last","trending");guest.putRow("first","popular");guest.frame();expect(guest,"first");
+ }
+}
+''')
+            policy = ROOT / 'launcher-ui/app/src/tv/noiro/launcher/HomeRowOrder.java'
+            subprocess.run([javac, '-d', tmp, str(policy), str(harness)], check=True)
+            subprocess.run([java, '-cp', tmp, 'tv.noiro.launcher.OpeningFocusHarness'], check=True)
+
+    def test_published_studio_order_moves_existing_rows_and_removes_only_missing_rows(self):
+        source = (ROOT / 'launcher-ui/app/src/tv/noiro/launcher/KodiHomeView.java').read_text()
+        methods = '\n'.join(source_method(source, signature) for signature in [
+            'private void applyPublishedStudioOrder(',
+            'private void removeSection(String key)',
+            'private int compareSlots(String left, String right)',
+            'private static int priority(String slot)',
+        ])
+        java_home = os.environ.get('JAVA_HOME')
+        javac = str(Path(java_home) / 'bin/javac') if java_home else shutil.which('javac')
+        java = str(Path(java_home) / 'bin/java') if java_home else shutil.which('java')
+        self.assertTrue(javac and java, 'A JDK is required')
+        with tempfile.TemporaryDirectory() as tmp:
+            harness = Path(tmp) / 'StudioOrderHarness.java'
+            harness.write_text(r'''package tv.noiro.launcher;
+import java.util.*;
+public class StudioOrderHarness {
+ static final String SERIES="studio:row:series", MOVIES="studio:row:movies", COLLECTION="studio:group:collection";
+ static final String CONTINUE="continue", PLEX="plex:owned", FREE="free:default", PENDING="studio:row:pending";
+ static class View {
+  final String slot;
+  View(String slot){this.slot=slot;}
+ }
+ static final class CatalogRow extends View {
+  final Object selected=new Object();
+  CatalogRow(String slot){super(slot);}
+ }
+ static final class Rows {
+  final List<View> children=new ArrayList<>();
+  int moves,removals;
+  int indexOfChild(View child){return children.indexOf(child);}
+  void removeView(View child){check(children.remove(child),"missing rendered child");removals++;}
+  void bringChildToFront(View child){check(children.remove(child),"missing child to move");children.add(child);moves++;}
+  List<String> slots(){return children.stream().map(child->child.slot).toList();}
+ }
+ static final class HomeCatalogOrganizer {
+  static boolean editable(String slot){return slot.startsWith("studio:");}
+  int compare(String left,String right){return 0;}
+ }
+ final Object resultOpener=null;
+ final Deque<String> history=new ArrayDeque<>();
+ final HomeCatalogOrganizer catalogOrganization=new HomeCatalogOrganizer();
+ final Map<String,View> sections=new LinkedHashMap<>();
+ final Map<String,String> sectionKeys=new LinkedHashMap<>();
+ final Map<String,Integer> studioOrder=new LinkedHashMap<>(),plexOrder=new LinkedHashMap<>();
+ final Rows rows=new Rows();
+ CatalogRow activeRow;
+ Object heroPick=new Object(),pinnedHero;
+ String heroCatalog=MOVIES;
+ int activations;
+ CatalogRow add(String slot){
+  CatalogRow row=new CatalogRow(slot);
+  sections.put(slot,row);sectionKeys.put(slot,slot);rows.children.add(row);return row;
+ }
+ CatalogRow findCatalog(int start,int step){
+  return start>=0&&start<rows.children.size()?(CatalogRow)rows.children.get(start):null;
+ }
+ void activateAfterRefresh(CatalogRow row){activeRow=row;activations++;}
+ void showHero(Object card,String image){heroPick=card;}
+ static Set<String> published(String... slots){return Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(slots)));}
+ static void check(boolean value,String reason){if(!value)throw new AssertionError(reason);}
+''' + methods + r'''
+ public static void main(String[] args){
+  StudioOrderHarness home=new StudioOrderHarness();
+  home.add(CONTINUE);home.add(PLEX);CatalogRow removed=home.add(SERIES);
+  CatalogRow focused=home.add(MOVIES);home.add(COLLECTION);home.add(FREE);
+  home.studioOrder.put(SERIES,0);home.studioOrder.put(MOVIES,1);home.studioOrder.put(COLLECTION,2);
+  home.activeRow=focused;Object selected=focused.selected,hero=home.heroPick;
+
+  Set<String> reordered=published(COLLECTION,SERIES,MOVIES,PENDING);
+  home.applyPublishedStudioOrder(reordered);
+  check(home.rows.slots().equals(List.of(CONTINUE,PLEX,COLLECTION,SERIES,MOVIES,FREE)),"published row and collection order wins");
+  check(new ArrayList<>(home.studioOrder.keySet()).equals(List.copyOf(reordered)),"pending rows keep their published slot without creating views");
+  check(home.activeRow==focused&&home.sections.get(MOVIES)==focused&&focused.selected==selected,"active row object and selected card survive a move");
+  check(home.heroPick==hero&&home.heroCatalog.equals(MOVIES)&&home.activations==0,"reorder never reactivates the row or replaces the hero");
+  int moves=home.rows.moves;
+  home.applyPublishedStudioOrder(published(COLLECTION,SERIES,MOVIES,PENDING));
+  check(home.rows.moves==moves&&home.rows.removals==0,"equivalent published order never moves or removes views");
+
+  Set<String> withoutSeries=published(MOVIES,COLLECTION,PENDING);
+  home.applyPublishedStudioOrder(withoutSeries);
+  check(home.rows.slots().equals(List.of(CONTINUE,PLEX,MOVIES,COLLECTION,FREE)),"only the absent Studio row leaves the TV");
+  check(!home.rows.children.contains(removed)&&!home.sections.containsKey(SERIES)&&!home.sectionKeys.containsKey(SERIES),"missing view and its local indexes are removed");
+  check(home.rows.removals==1&&home.activeRow==focused&&home.heroPick==hero&&home.activations==0,"removing another row preserves selection and hero");
+  check(reordered.contains(SERIES)&&withoutSeries.equals(home.studioOrder.keySet()),"published input remains untouched while the TV reflects the received order");
+ }
+}
+''')
+            policy = ROOT / 'launcher-ui/app/src/tv/noiro/launcher/HomeRowOrder.java'
+            subprocess.run([javac, '-d', tmp, str(policy), str(harness)], check=True)
+            subprocess.run([java, '-cp', tmp, 'tv.noiro.launcher.StudioOrderHarness'], check=True)
+
     def test_first_restored_card_and_refresh_keep_hero_current(self):
         source = (ROOT / 'launcher-ui/app/src/tv/noiro/launcher/KodiHomeView.java').read_text()
         methods = '\n'.join(source_method(source, signature) for signature in [

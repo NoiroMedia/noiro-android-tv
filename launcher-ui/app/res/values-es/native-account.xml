@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_account_title">Cuenta de Noiro</string>
+    <string name="native_account_signin_help">Inicia sesión con el correo electrónico y la contraseña de tu cuenta de Noiro existente.</string>
+    <string name="native_account_email">Correo electrónico</string>
+    <string name="native_account_password">Contraseña</string>
+    <string name="native_account_signin">Iniciar sesión</string>
+    <string name="native_account_connecting">Conectando…</string>
+    <string name="native_account_connected">Tu cuenta de Noiro está conectada en este televisor.</string>
+    <string name="native_account_unavailable">El inicio de sesión en Noiro no está disponible en este momento. Vuelve a intentarlo más tarde.</string>
+    <string name="native_account_invalid_input">Introduce un correo electrónico válido y una contraseña de al menos 10 caracteres.</string>
+    <string name="native_account_invalid_credentials">No se puede iniciar sesión con estos datos. Comprueba tu correo electrónico y tu contraseña de Noiro.</string>
+    <string name="native_account_rate_limited">Demasiados intentos. Espera unos minutos antes de volver a intentarlo.</string>
+    <string name="native_account_session_expired">Tu sesión de Noiro ha finalizado. Inicia sesión de nuevo para volver a conectarte.</string>
+    <string name="native_account_storage_failed">No se pudo guardar el cambio de la cuenta de forma segura en este televisor. Vuelve a intentarlo.</string>
+    <string name="native_account_retry">Volver a intentar</string>
+    <string name="native_account_refresh">Actualizar cuenta</string>
+    <string name="native_account_signout">Cerrar sesión en este televisor</string>
+    <string name="native_account_signout_help">¿Quieres cerrar sesión en tu cuenta de Noiro en este televisor? Tu conexión independiente con Stremio seguirá activa.</string>
+    <string name="native_account_signing_out">Cerrando sesión…</string>
+    <string name="native_account_signed_out">Has cerrado sesión en Noiro en este televisor.</string>
+    <string name="native_account_local_signout">Se ha cerrado sesión en este televisor. El servidor no pudo confirmar la revocación de esta sesión.</string>
+    <string name="native_account_stremio">Gestionar conexión con Stremio</string>
+    <string name="native_account_back">Volver</string>
+</resources>

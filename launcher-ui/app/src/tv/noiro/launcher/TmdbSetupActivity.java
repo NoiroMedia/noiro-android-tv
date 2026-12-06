@@ -25,6 +25,7 @@ public class TmdbSetupActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (KidsMode.blockAdultScreen(this)) return;
         Ui.init(this);
         float k = TvUi.k(this);
         ScrollView scroll = new ScrollView(this);

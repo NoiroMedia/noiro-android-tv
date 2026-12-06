@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_catalog_organize">Ana ekran kataloglarını yönet</string>
+    <string name="home_catalog_hidden_item">Gizli · %1$s</string>
+    <string name="home_catalog_reset">Varsayılanları geri yükle</string>
+    <string name="home_catalog_empty">Ana ekrana henüz katalog yüklenmedi.</string>
+    <string name="home_catalog_move_up">Yukarı taşı</string>
+    <string name="home_catalog_move_down">Aşağı taşı</string>
+    <string name="home_catalog_hide">Ana ekranda gizle</string>
+    <string name="home_catalog_show">Ana ekranda göster</string>
+    <string name="home_catalog_rename">Bu televizyonda yeniden adlandır</string>
+    <string name="home_catalog_clear_name">Orijinal başlığı kullan</string>
+    <string name="home_catalog_save">Kaydet</string>
+    <string name="home_catalog_invalid_name">En fazla 64 karakterli bir başlık girin.</string>
+    <string name="home_catalog_save_failed">Bu televizyonda katalog düzeni kaydedilemedi.</string>
+</resources>

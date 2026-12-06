@@ -17,7 +17,7 @@ final class LauncherAccessMonitor implements Application.ActivityLifecycleCallba
     private final Runnable check = this::tick;
     private void tick() {
         Activity activity = foreground;
-        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        if (activity == null || activity.isFinishing() || activity.isDestroyed() || KidsMode.active(activity)) return;
         boolean playbackNeedsSession = !AppIdentity.standalone(activity)
                 || activity instanceof StreamsActivity || activity instanceof NoiroPlayerActivity;
         if (playbackNeedsSession && !AppAccess.ready(activity)) {
@@ -47,7 +47,7 @@ final class LauncherAccessMonitor implements Application.ActivityLifecycleCallba
     @Override public void onActivityResumed(Activity activity) {
         main.removeCallbacks(check);
         // Recovery and offline legal information must remain available without membership.
-        if (activity instanceof OnboardingActivity || activity instanceof HomeSetupActivity
+        if (KidsMode.active(activity) || activity instanceof OnboardingActivity || activity instanceof NoiroIdentityActivity || activity instanceof HomeSetupActivity
                 || activity instanceof SettingsActivity || activity instanceof LicensesActivity) { foreground = null; return; }
         foreground = activity; tick();
     }

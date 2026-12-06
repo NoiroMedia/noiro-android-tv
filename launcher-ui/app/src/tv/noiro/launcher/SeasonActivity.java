@@ -7,11 +7,6 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.view.Gravity;
-import android.view.KeyEvent;
-import android.view.View;
-import android.widget.FrameLayout;
-import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -19,9 +14,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /** A season's episodes in the fixed-hero catalog. */
 public class SeasonActivity extends Activity {
@@ -37,17 +30,17 @@ public class SeasonActivity extends Activity {
     }
 
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final Map<Integer, TextView> seenBadges = new HashMap<>();
+    private EpisodeWatched marks;
+    private final List<Integer> seasonKeys = new ArrayList<>();
     private KodiHomeView results;
     private Thread loader;
-    private float k;
     private int series, season;
     private String seriesName, heading, imdb;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (KidsMode.blockAdultScreen(this)) return;
         Ui.init(this);
-        k = TvUi.k(this);
         series = getIntent().getIntExtra(SERIES, 0);
         season = getIntent().getIntExtra(SEASON, 1);
         seriesName = getIntent().getStringExtra(NAME);
@@ -57,7 +50,9 @@ public class SeasonActivity extends Activity {
         heading = seriesName.isEmpty() ? seasonName : seriesName + " · " + seasonName;
         results = new KodiHomeView(this, this::openStreams, this::finish, null, null);
         results.setResultPrimaryLabel(Ui.tr("Escolher fontes", "Choose streams"));
-        results.setResultTileDecoration(this::decorateEpisode);
+        marks = new EpisodeWatched(this, imdb, series, this::episodeRange);
+        results.setResultTileDecoration((tile, ep) ->
+                marks.bind(tile, season, ep.id, ep.name, ep.overview, () -> rate(ep)));
         setContentView(results);
         results.startResults(heading, false);
 
@@ -90,7 +85,8 @@ public class SeasonActivity extends Activity {
         for (int i = 0; episodes != null && i < episodes.length(); i++) {
             JSONObject episode = episodes.optJSONObject(i);
             int number = episode == null ? 0 : episode.optInt("episode_number");
-            if (number <= 0) continue;
+            if (number <= 0 || number > 9999) continue;
+            seasonKeys.add(EpisodeRange.key(season, number));
 
             String name = episode.optString("name");
             String still = episode.optString("still_path", "");
@@ -115,8 +111,6 @@ public class SeasonActivity extends Activity {
             title.overview = overview;
             JSONObject metadata = new JSONObject().put("year", metadataLine).put("description", overview);
             if (runtime > 0) metadata.put("runtime", runtime + " min");
-            String videoId = imdb + ":" + season + ":" + number;
-            if (UpNextPolicy.valid("series", imdb, videoId)) metadata.put("videoId", videoId);
             cards.add(new StudioHome.Card(title, KodiHomeView.titleArtwork(still, Tmdb.POSTER),
                     KodiHomeView.titleArtwork(still, Tmdb.BACKDROP), metadata));
         }
@@ -133,54 +127,19 @@ public class SeasonActivity extends Activity {
                 heading + " · " + episode.name, hero);
     }
 
-    private void decorateEpisode(View view, Tmdb.Title episode) {
-        if (view instanceof FrameLayout) {
-            TextView badge = TvUi.text(this, k, 24, Ui.semibold, TvUi.INK);
-            badge.setText("✓");
-            badge.setTag(episode.name);
-            badge.setContentDescription(Ui.tr("Assistido", "Seen"));
-            badge.setGravity(Gravity.CENTER);
-            badge.setBackground(TvUi.round(0xD9101216, 22 * k));
-            badge.setElevation(4 * k);
-            int size = Math.round(44 * k);
-            FrameLayout.LayoutParams position = new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.END);
-            position.topMargin = position.rightMargin = Math.round(10 * k);
-            ((FrameLayout) view).addView(badge, position);
-            seenBadges.put(episode.id, badge);
-            updateSeenBadge(episode.id);
+    private List<Integer> episodeRange(int selected) throws Exception {
+        List<Integer> keys = new ArrayList<>(seasonKeys);
+        if (selected <= 1) return keys;
+        JSONArray seasons = Tmdb.get("/tv/" + series).getJSONArray("seasons");
+        for (int i = 0; i < seasons.length(); i++) {
+            int earlier = seasons.getJSONObject(i).getInt("season_number");
+            if (earlier <= 0 || earlier >= selected) continue;
+            JSONArray episodes = Tmdb.get("/tv/" + series + "/season/" + earlier).getJSONArray("episodes");
+            for (int n = 0; n < episodes.length(); n++) {
+                keys.add(EpisodeRange.key(earlier, episodes.getJSONObject(n).getInt("episode_number")));
+            }
         }
-
-        view.setOnLongClickListener(v -> {
-            boolean seen = Tmdb.episodeSeen(this, series, season, episode.id);
-            String[] actions = {Ui.tr("Escolher fontes", "Choose streams"),
-                    seen ? Ui.tr("Marcar como não assistido nesta TV", "Mark as unseen on this TV")
-                            : Ui.tr("Marcar como assistido nesta TV", "Mark as seen on this TV"),
-                    Ui.tr("Avaliar episódio", "Rate episode")};
-            TvUi.popover(this, v, MediaMenu.anchor(v), episode.name, actions, which -> {
-                if (which == 0) openStreams(episode);
-                else if (which == 1) {
-                    Tmdb.setEpisodeSeen(this, series, season, episode.id, !seen);
-                    updateSeenBadge(episode.id);
-                } else rate(episode);
-            }, false, true);
-            return true;
-        });
-        view.setOnKeyListener((v, keyCode, event) -> {
-            if (keyCode != KeyEvent.KEYCODE_MENU) return false;
-            if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) rate(episode);
-            return true;
-        });
-    }
-
-    private void updateSeenBadge(int number) {
-        TextView badge = seenBadges.get(number);
-        if (badge == null) return;
-        boolean seen = Tmdb.episodeSeen(this, series, season, number);
-        badge.setVisibility(seen ? View.VISIBLE : View.GONE);
-        if (badge.getParent() instanceof View) {
-            String name = (String) badge.getTag();
-            ((View) badge.getParent()).setContentDescription(seen ? name + " · " + Ui.tr("Assistido", "Seen") : name);
-        }
+        return keys;
     }
 
     private void rate(Tmdb.Title episode) {
@@ -196,8 +155,7 @@ public class SeasonActivity extends Activity {
                 .setItems(items, (dialog, which) -> new Thread(() -> {
                     try {
                         Tmdb.rateEpisode(this, series, season, episode.id, 10 - which);
-                        Tmdb.setEpisodeSeen(this, series, season, episode.id, true);
-                        main.post(() -> { if (!isFinishing() && !isDestroyed()) updateSeenBadge(episode.id); });
+                        marks.rememberRating(season, episode.id);
                     } catch (Exception unavailable) {
                         main.post(() -> {
                             if (!isFinishing() && !isDestroyed()) {
@@ -214,7 +172,7 @@ public class SeasonActivity extends Activity {
         super.onResume();
         if (results == null) return;
         results.resume();
-        for (int number : seenBadges.keySet()) updateSeenBadge(number);
+        marks.resume();
     }
 
     @Override protected void onPause() {

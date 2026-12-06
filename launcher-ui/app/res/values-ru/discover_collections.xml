@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="discover_world">Каталоги мира</string>
+    <string name="discover_world_help">Выбирайте фильмы и сериалы по языку оригинала или стране производства.</string>
+    <string name="discover_world_language">Язык оригинала</string>
+    <string name="discover_world_country">Страна производства</string>
+    <string name="discover_genres">Обзор жанров</string>
+    <string name="discover_genre_popular">Популярное</string>
+    <string name="discover_genre_action">Боевик</string>
+    <string name="discover_genre_animation">Анимация</string>
+    <string name="discover_genre_comedy">Комедия</string>
+    <string name="discover_genre_crime">Криминал</string>
+    <string name="discover_genre_documentary">Документальное</string>
+    <string name="discover_genre_drama">Драма</string>
+    <string name="discover_genre_family">Семейное</string>
+</resources>

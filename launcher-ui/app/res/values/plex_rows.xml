@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plex_rows_title">Plex rows</string>
+    <string name="plex_rows_help">Choose the linked Plex rows that appear on Home on this TV.</string>
+    <string name="plex_rows_loading">Loading Plex rows…</string>
+    <string name="plex_rows_sign_in">Connect Stremio in Settings to choose Plex rows.</string>
+    <string name="plex_rows_cloud_required">Plex rows require an active Noiro cloud connection.</string>
+    <string name="plex_rows_main_required">Switch to the Main profile to choose Plex rows.</string>
+    <string name="plex_rows_unlinked">Connect Plex to your Noiro account to see rows here.</string>
+    <string name="plex_rows_empty">No linked Plex rows are available for this Home.</string>
+    <string name="plex_rows_unavailable">Could not load Plex rows. Check your connection and try again.</string>
+    <string name="plex_rows_retry">Retry</string>
+    <string name="plex_rows_back">Back</string>
+</resources>

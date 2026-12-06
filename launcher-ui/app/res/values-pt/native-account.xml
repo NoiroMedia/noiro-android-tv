@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_account_title">Conta Noiro</string>
+    <string name="native_account_signin_help">Entre com o e-mail e a senha da sua conta Noiro existente.</string>
+    <string name="native_account_email">E-mail</string>
+    <string name="native_account_password">Senha</string>
+    <string name="native_account_signin">Entrar</string>
+    <string name="native_account_connecting">Conectando…</string>
+    <string name="native_account_connected">Sua conta Noiro está conectada nesta TV.</string>
+    <string name="native_account_unavailable">O login no Noiro está indisponível no momento. Tente novamente mais tarde.</string>
+    <string name="native_account_invalid_input">Digite um e-mail válido e uma senha com pelo menos 10 caracteres.</string>
+    <string name="native_account_invalid_credentials">Não foi possível entrar com esses dados. Verifique o e-mail e a senha da sua conta Noiro.</string>
+    <string name="native_account_rate_limited">Muitas tentativas. Aguarde alguns minutos antes de tentar novamente.</string>
+    <string name="native_account_session_expired">Sua sessão do Noiro terminou. Entre novamente para reconectar.</string>
+    <string name="native_account_storage_failed">Não foi possível salvar a alteração da conta com segurança nesta TV. Tente novamente.</string>
+    <string name="native_account_retry">Tentar novamente</string>
+    <string name="native_account_refresh">Atualizar conta</string>
+    <string name="native_account_signout">Sair nesta TV</string>
+    <string name="native_account_signout_help">Sair da sua conta Noiro nesta TV? Sua conexão separada com o Stremio permanecerá ativa.</string>
+    <string name="native_account_signing_out">Saindo…</string>
+    <string name="native_account_signed_out">Você saiu do Noiro nesta TV.</string>
+    <string name="native_account_local_signout">Você saiu nesta TV. O servidor não conseguiu confirmar a revogação desta sessão.</string>
+    <string name="native_account_stremio">Gerenciar conexão com o Stremio</string>
+    <string name="native_account_back">Voltar</string>
+</resources>

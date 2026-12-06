@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="tv.noiro.launcher"
-    android:versionCode="100"
-    android:versionName="1.8.77">
+    android:versionCode="101"
+    android:versionName="1.8.78">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -72,6 +72,10 @@
             android:theme="@style/Noiro.Home">
 
         </activity>
+
+        <activity android:name=".NoiroIdentityActivity" android:process=":home" android:exported="false"
+            android:excludeFromRecents="true" android:screenOrientation="landscape"
+            android:windowSoftInputMode="adjustResize" android:theme="@style/Noiro.Home" />
 
         <!-- Shared catalog UI, launched as an ordinary TV application, never as the system Home. -->
         <activity
@@ -153,6 +157,19 @@
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale|locale|layoutDirection"
             android:theme="@style/Noiro.Home" />
 
+        <activity android:name=".ViewerProfilesActivity" android:process=":home" android:exported="false"
+            android:screenOrientation="landscape" android:theme="@style/Noiro.Home" />
+        <activity android:name=".KidsActivity" android:process=":home" android:exported="false"
+            android:screenOrientation="landscape" android:theme="@style/Noiro.Home" />
+        <activity android:name=".KidsPlaybackActivity" android:process=":home" android:exported="false"
+            android:excludeFromRecents="true" android:screenOrientation="landscape" android:theme="@style/Noiro.Home" />
+        <activity android:name=".ViewingSyncActivity" android:process=":home" android:exported="false"
+            android:screenOrientation="landscape" android:theme="@style/Noiro.Home" />
+        <activity android:name=".PlexRowsActivity" android:process=":home" android:exported="false"
+            android:screenOrientation="landscape" android:theme="@style/Noiro.Home" />
+        <activity android:name=".PlexLibraryActivity" android:process=":home" android:exported="false"
+            android:screenOrientation="landscape" android:theme="@style/Noiro.Home" />
+
         <activity
             android:name=".TmdbLoginActivity"
             android:process=":home"
@@ -163,6 +180,21 @@
 
         <activity
             android:name=".TmdbSetupActivity"
+            android:process=":home"
+            android:exported="false"
+            android:screenOrientation="landscape"
+            android:theme="@style/Noiro.Home" />
+
+        <activity
+            android:name=".ConfigureHomeActivity"
+            android:process=":home"
+            android:exported="false"
+            android:screenOrientation="landscape"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|layoutDirection|uiMode|locale"
+            android:theme="@style/Noiro.Home" />
+
+        <activity
+            android:name=".WeTrakrSetupActivity"
             android:process=":home"
             android:exported="false"
             android:screenOrientation="landscape"
@@ -190,7 +222,6 @@
             android:screenOrientation="landscape"
             android:theme="@style/Noiro.Home" />
 
-        <activity android:name=".PlexLibraryActivity" android:process=":home" android:exported="false" />
         <activity android:name=".UpdatesActivity" android:process=":home" android:exported="false"
             android:screenOrientation="landscape" android:theme="@style/Noiro.Home" />
 

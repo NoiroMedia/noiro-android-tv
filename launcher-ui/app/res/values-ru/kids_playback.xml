@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kids_playback_loading">Загрузка видео…</string>
+    <string name="kids_playback_unavailable">Не удалось воспроизвести видео в детском пространстве.</string>
+    <string name="kids_playback_ended">Видео завершено</string>
+    <string name="kids_playback_rewind">Назад на 10 секунд</string>
+    <string name="kids_playback_forward">Вперёд на 10 секунд</string>
+    <string name="kids_playback_play">Воспроизвести</string>
+    <string name="kids_playback_pause">Пауза</string>
+    <string name="kids_playback_back">В детское пространство</string>
+</resources>
