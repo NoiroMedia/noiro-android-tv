@@ -18,7 +18,7 @@ public class UpdatesActivity extends Activity implements LauncherUpdates.Listene
         root.setBackgroundColor(TvUi.BG); root.setPadding((int)(110*k),(int)(65*k),(int)(110*k),(int)(45*k));
         TextView title=TvUi.text(this,k,48,Ui.displaySemibold,TvUi.INK); title.setText("Updates"); root.addView(title);
         TextView info=TvUi.text(this,k,26,Ui.regular,TvUi.DIM);
-        info.setText("Installed: " + NoiroAccount.APP_VERSION + "\n" + (LauncherUpdates.available(this)
+        info.setText("Installed: " + AppIdentity.versionName(this) + "\n" + (LauncherUpdates.available(this)
                 ? "Updates come from published stable GitHub Releases. Android asks you to confirm installation."
                 : "The separate Noiro update channel is not published yet.")); root.addView(info);
         Switch automatic=new Switch(this); automatic.setText("Automatically check and download updates"); automatic.setTextColor(TvUi.INK);

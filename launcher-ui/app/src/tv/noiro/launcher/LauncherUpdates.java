@@ -80,7 +80,7 @@ final class LauncherUpdates {
                 long installed = c.getPackageManager().getPackageInfo(c.getPackageName(),0).getLongVersionCode();
                 if (build <= installed) {
                     readyBuild = 0; c.getSharedPreferences("updates",0).edit().remove("readyBuild").apply(); apk(c).delete();
-                    status("You're up to date (" + NoiroAccount.APP_VERSION + ").");
+                    status("You're up to date (" + AppIdentity.versionName(c) + ").");
                 } else {
                     if (!apk(c).isFile() || !sha.equals(hash(apk(c)))) {
                         readyBuild = 0; c.getSharedPreferences("updates",0).edit().remove("readyBuild").apply(); apk(c).delete();
