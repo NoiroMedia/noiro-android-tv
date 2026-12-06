@@ -126,6 +126,14 @@ public class FreeExploreActivity extends Activity {
         results.resume();
     }
     @Override protected void onPause() { results.pause(); super.onPause(); }
-    @Override protected void onDestroy() { generation++; io.shutdownNow(); results.destroy(); super.onDestroy(); }
-    @Override public void onBackPressed() { if (!results.back()) super.onBackPressed(); }
+    @Override protected void onDestroy() {
+        generation++;
+        io.shutdownNow();
+        if (results != null) results.destroy();
+        super.onDestroy();
+    }
+
+    @Override public void onBackPressed() {
+        if (results == null || !results.back()) super.onBackPressed();
+    }
 }
