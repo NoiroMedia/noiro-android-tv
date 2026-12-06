@@ -244,6 +244,7 @@ public class SettingsActivity extends Activity {
         private String label(AppSettingsModel.Row row) {
             switch (row) {
                 case APPEARANCE: return appearanceLabel();
+                case PLEX: return "Plex";
                 case SERVICES: return Ui.tr("Serviços", "Services");
                 case ACCOUNT: return Ui.string(getContext(), R.string.login_account_title);
                 case WHERE_TO_WATCH: return Ui.string(getContext(), R.string.where_to_watch_title);
@@ -324,6 +325,7 @@ public class SettingsActivity extends Activity {
                 return;
             }
             switch (model.selected()) {
+                case PLEX: activity.startActivity(new Intent(activity, PlexLibraryActivity.class)); break;
                 case SERVICES: activity.startActivity(new Intent(activity, ServicesActivity.class)); break;
                 case ACCOUNT: activity.startActivity(new Intent(activity, OnboardingActivity.class).putExtra("manage", true)); break;
                 case TV_SETTINGS:

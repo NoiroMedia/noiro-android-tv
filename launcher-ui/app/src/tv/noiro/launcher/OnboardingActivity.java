@@ -393,7 +393,7 @@ public class OnboardingActivity extends Activity {
         if (AppIdentity.standalone(this) || NoiroAccount.ready()) super.onBackPressed();
         else line(text(R.string.login_required), 26, TvUi.DIM);
     }
-    private static Bitmap render(Qr qr, int size) {
+    static Bitmap render(Qr qr, int size) {
         int modules = qr.size + 8, scale = Math.max(1, size / modules), side = modules * scale;
         Bitmap image = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888);
         image.eraseColor(Color.WHITE);

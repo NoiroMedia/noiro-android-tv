@@ -21,7 +21,7 @@ public class AppSettingsHarness {
  public static void main(String[] args) {
   AppSettingsModel model = new AppSettingsModel();
   List<AppSettingsModel.Row> main = Arrays.asList(AppSettingsModel.Row.APPEARANCE,
-   AppSettingsModel.Row.SERVICES, AppSettingsModel.Row.ACCOUNT, AppSettingsModel.Row.WHERE_TO_WATCH,
+   AppSettingsModel.Row.SERVICES, AppSettingsModel.Row.PLEX, AppSettingsModel.Row.ACCOUNT, AppSettingsModel.Row.WHERE_TO_WATCH,
    AppSettingsModel.Row.TV_SETTINGS, AppSettingsModel.Row.LICENSES, AppSettingsModel.Row.UPDATES);
   check(model.rows().equals(main));
   check(!model.back());

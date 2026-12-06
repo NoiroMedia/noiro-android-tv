@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="tv.noiro.launcher"
-    android:versionCode="99"
-    android:versionName="1.8.76">
+    android:versionCode="100"
+    android:versionName="1.8.77">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -190,6 +190,7 @@
             android:screenOrientation="landscape"
             android:theme="@style/Noiro.Home" />
 
+        <activity android:name=".PlexLibraryActivity" android:process=":home" android:exported="false" />
         <activity android:name=".UpdatesActivity" android:process=":home" android:exported="false"
             android:screenOrientation="landscape" android:theme="@style/Noiro.Home" />
 

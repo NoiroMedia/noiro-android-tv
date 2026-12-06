@@ -7,11 +7,11 @@ import java.util.List;
 /** The actual app settings navigation; unrelated launcher controls never enter this model. */
 final class AppSettingsModel {
     enum Page { MAIN, APPEARANCE }
-    enum Row { APPEARANCE, SERVICES, ACCOUNT, WHERE_TO_WATCH, TV_SETTINGS, LICENSES, UPDATES,
+    enum Row { APPEARANCE, SERVICES, PLEX, ACCOUNT, WHERE_TO_WATCH, TV_SETTINGS, LICENSES, UPDATES,
         LANGUAGE, PLAYER_APPEARANCE }
 
     private static final List<Row> MAIN = Collections.unmodifiableList(Arrays.asList(
-            Row.APPEARANCE, Row.SERVICES, Row.ACCOUNT, Row.WHERE_TO_WATCH,
+            Row.APPEARANCE, Row.SERVICES, Row.PLEX, Row.ACCOUNT, Row.WHERE_TO_WATCH,
             Row.TV_SETTINGS, Row.LICENSES, Row.UPDATES));
     private static final List<Row> APPEARANCE = Collections.unmodifiableList(Arrays.asList(
             Row.LANGUAGE, Row.PLAYER_APPEARANCE));
